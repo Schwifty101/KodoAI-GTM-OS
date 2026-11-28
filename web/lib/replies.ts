@@ -11,5 +11,12 @@ export function replyBucket(status: string, outcome: string | null): ReplyBucket
   return outcome === "positive" ? "positive" : outcome === null || outcome === "other" ? "look" : null;
 }
 
-/** Unverified format until the browser run (spec 7.6). */
+/** Counts per Replies bucket; a lead that is not a reply counts nowhere. */
+export function replyCounts(rows: { status: string; outcome: string | null }[]): Record<ReplyBucket, number> {
+  const c: Record<ReplyBucket, number> = { look: 0, positive: 0, booked: 0, declined: 0, bounced: 0 };
+  for (const r of rows) { const b = replyBucket(r.status, r.outcome); if (b) c[b]++; }
+  return c;
+}
+
+/** Verified in the browser 2026-11-28: opens the thread in the mailbox's own Gmail account. */
 export const gmailThreadUrl = (address: string, threadId: string) => `https://mail.google.com/mail/?authuser=${encodeURIComponent(address)}#all/${threadId}`;

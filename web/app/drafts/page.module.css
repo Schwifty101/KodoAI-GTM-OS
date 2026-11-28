@@ -1,0 +1,7 @@
+.picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 20px; margin-bottom: 24px; }
+.pick { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 6rem; padding: 16px 20px; text-align: left; font-weight: 400; }
+.pick strong { font-size: 1.125rem; }
+.pick[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.here { color: var(--accent); font-weight: 700; }
+.step { margin: 0 0 16px; }
+.instr textarea { width: 100%; max-width: 70ch; }

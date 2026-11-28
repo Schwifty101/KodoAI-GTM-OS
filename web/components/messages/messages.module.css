@@ -1,0 +1,7 @@
+/* Shared by the Drafts, Send and Outreach pages. Colours and spacing come from the tokens in globals.css. */
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
+.head h3 { margin: 0; }
+.meta { margin: 0 0 8px; color: var(--muted); }
+.subject { margin: 16px 0 8px; }
+.editor input, .editor textarea { width: 100%; max-width: 70ch; }
+.note { margin: 0 0 16px; font-weight: 700; }
