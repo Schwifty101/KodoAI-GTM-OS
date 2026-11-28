@@ -69,8 +69,8 @@ const hr = (start: string, scraped: number, owners: number, touch1: number, repl
   ({ start, scraped, owners, touch1, followups: 7, bounces: 7, replies, booked: 7, spend: {} });
 const hc = historyChart([hr("2026-11-16", 10, 4, 0, 0), hr("2026-11-23", 30, 12, 5, 1)], "week");
 check("historyChart: names are period labels", hc.rows.map((r) => r.name).join("|") === "16 Nov|23 Nov");
-check("historyChart: four series with plain labels", hc.series.map((s) => s.label).join("|") === "Leads found|Owners found|First emails sent|Replies");
-check("historyChart: values come from the history rows", hc.rows[1].scraped === 30 && hc.rows[1].owners === 12 && hc.rows[1].touch1 === 5 && hc.rows[1].replies === 1);
+check("historyChart: three series with plain labels (Leads found is left out of the chart)", hc.series.map((s) => s.label).join("|") === "Owners found|First emails sent|Replies");
+check("historyChart: values come from the history rows", hc.rows[1].owners === 12 && hc.rows[1].touch1 === 5 && hc.rows[1].replies === 1);
 
 // metricsHeader: what this is, what state, what next
 const loading = metricsHeader(null);

@@ -83,8 +83,9 @@ export function dieRows(dies: { reason: string; n: number }[]): { rows: { name: 
 /** Four count lines over the history periods. Spend and the other counts stay in the Details table. */
 export function historyChart(rows: HistoryRow[], grain: Grain): { rows: ChartRow[]; series: Series[] } {
   return {
-    series: [{ key: "scraped", label: "Leads found" }, { key: "owners", label: "Owners found" }, { key: "touch1", label: "First emails sent" }, { key: "replies", label: "Replies" }],
-    rows: rows.map((r) => ({ name: periodLabel(r.start, grain), scraped: r.scraped, owners: r.owners, touch1: r.touch1, replies: r.replies })),
+    // Leads found is left out of the chart (it dwarfs the other three and squashes them); it stays in the Details table.
+    series: [{ key: "owners", label: "Owners found" }, { key: "touch1", label: "First emails sent" }, { key: "replies", label: "Replies" }],
+    rows: rows.map((r) => ({ name: periodLabel(r.start, grain), owners: r.owners, touch1: r.touch1, replies: r.replies })),
   };
 }
 
