@@ -71,7 +71,13 @@ Lead status groups for filters and badges: `Still processing` (scraped, cleaned)
 
 ## Workflow
 1. Foundation agent builds tokens, display settings, `components/ui/*`, `labels.ts`, `jobNames.ts`, the nav and the `recharts` dependency, with a demo checklist; merged to main first.
-2. Then one agent per route (11), in parallel worktrees branched from the foundation commit, each with this spec as its brief and its own route section.
+2. Then 5 route agents in parallel worktrees branched from the foundation commit (grouped for token efficiency: one brief read and one set of shared components learned per agent, no two agents sharing a file). Each gets this spec and only its own route sections:
+   - Agent 1, **Overview and charts**: Home (`/`) and Metrics (`/metrics`). Both are chart pages on recharts and read the same metrics code (`web/lib/metrics.ts`, `home.ts`, `homeData.ts`, `metricsData.ts`).
+   - Agent 2, **Lead pages**: Leads (`/leads`) and Review (`/review`). Both are about one lead (card, drawer, filters, approval); share `web/components/Evidence.tsx` and `LeadActivity.tsx`.
+   - Agent 3, **Message pages**: Drafts (`/drafts`), Send (`/send`), Replies (`/replies`) and Outreach (`/outreach`). One flow (draft, approve, send, reply), card layouts, batch pickers and batch sections.
+   - Agent 4, **Pipeline operations**: Scraping (`/scrape`) and Batches (`/batches`). Both are about runs and tiles; share the run-numbering helper (the Batches agent writes it in `web/lib/batches.ts` additively; the Scraping agent only reads it).
+   - Agent 5, **Settings and jobs**: Settings (`/settings`) alone. The largest rework (job sections, Plan 8 Sheet block and Plan 9 Recontact block must keep working).
+   Agents split any heavy route into steps themselves and may use their own sub-agents only if a single file grows beyond what they can hold; default is none.
 3. The lead merges each branch (conflicts only expected in shared docs), runs `tsc` and all unit scripts, then reviews every page in the logged-in browser at 100 percent and at the largest text setting, and fixes or re-dispatches.
 4. Done when every route shows the plain-language header, no all-caps or italics remain, the display settings persist, and the owner has looked at Home, Leads and Settings first.
 
