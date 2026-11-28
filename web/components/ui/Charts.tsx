@@ -46,22 +46,17 @@ function Frame({ title, summary, height, series, rows, format, children }: Commo
   );
 }
 
-/** The value at the end of a horizontal bar. Written by hand because recharts draws no label on a zero-width bar, which left zero rows looking empty. */
-const endLabel = (fmt: Fmt) => function EndLabel(p: { x?: unknown; y?: unknown; width?: unknown; height?: unknown; value?: unknown }) {
-  return <text x={Number(p.x) + Number(p.width) + 8} y={Number(p.y) + Number(p.height) / 2} dominantBaseline="central" fontSize="1rem" fill="var(--fg)">{fmt(Number(p.value))}</text>;
-};
-
 /** One series of horizontal bars, value written at the end of each bar. rows: [{ name: "Sent", value: 12 }]. valueLabel names the value column in the table. */
 export function BarChartBox({ title, summary, rows, format, valueLabel = "Value" }: Common & { rows: { name: string; value: number }[]; valueLabel?: string }) {
   const fmt = format ?? plain;
   return (
     <Frame title={title} summary={summary} height={rows.length * 48 + 24} series={[{ key: "value", label: valueLabel }]} rows={rows} format={fmt}>
-      <BarChart layout="vertical" data={rows} margin={{ top: 4, right: 64, bottom: 4, left: 8 }} barCategoryGap={10}>
+      <BarChart layout="vertical" data={rows} margin={{ top: 4, right: 8, bottom: 4, left: 8 }} barCategoryGap={10}>
         <XAxis type="number" hide />
         <YAxis type="category" dataKey="name" width="auto" tick={TICK} tickLine={false} />
-        <Bar dataKey="value" fill={PALETTE[0]} isAnimationActive={false}>
-          <LabelList dataKey="value" content={endLabel(fmt)} />
-        </Bar>
+        {/* values in their own right-hand column: recharts draws no label on a zero-width bar, a tick is drawn for every row */}
+        <YAxis yAxisId="values" orientation="right" type="category" dataKey="name" width={72} tick={TICK} tickLine={false} axisLine={false} tickFormatter={(_: unknown, i: number) => fmt(rows[i]?.value ?? 0)} />
+        <Bar dataKey="value" fill={PALETTE[0]} isAnimationActive={false} />
       </BarChart>
     </Frame>
   );
