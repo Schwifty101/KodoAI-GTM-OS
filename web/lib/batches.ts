@@ -2,6 +2,7 @@ import { supabase } from "./supabase";
 import { fetchAll } from "./fetchAll";
 import { enqueueJobOnce } from "./actions";
 import { CONFIRM_KINDS, baseKind, isConfirmFlag, type JobRow } from "./runnow";
+import { humanize, type BadgeKind } from "./labels";
 import type { Job, SpendRow } from "./types";
 
 export const BATCH_SIZE = 100;
@@ -184,3 +185,124 @@ export function creditState(spend: SpendRow[], vals: Record<string, unknown>) {
 
 /** The only paid action on the page: queues the retry; the VM worker runs it. Refused while an identical job is open. */
 export const retryLater = (batchId: string) => enqueueJobOnce("enrich", retryArgv(batchId));
+
+// Plain-language display helpers (presentation only: nothing below reads or writes the database).
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "26 Nov" from "2026-11-26" or an ISO timestamp (the date part as written, no time zone shift); "n/a" for anything else. */
+export function shortDate(v: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v ?? "");
+  return m && +m[2] >= 1 && +m[2] <= 12 ? `${+m[3]} ${MONTHS[+m[2] - 1]}` : "n/a";
+}
+
+/** "26 Nov, 14:05 UTC" from a timestamp with any offset; "n/a" when it is not one. */
+export function shortDateTime(v: string | null | undefined): string {
+  const t = Date.parse(v ?? "");
+  if (Number.isNaN(t)) return "n/a";
+  const iso = new Date(t).toISOString();
+  return `${shortDate(iso)}, ${iso.slice(11, 16)} UTC`;
+}
+
+/** Dollars with cents; four decimals only for a tiny non-zero amount (a Gemini call costs a fraction of a cent). */
+export const money = (n: number) => `$${n.toFixed(n > 0 && n < 0.1 ? 4 : 2)}`;
+
+/**
+ * Display-only run numbers: the oldest run is Run 1. Pass ALL batches rows (not just the visible ones) so a number never changes when empty runs are hidden.
+ * Same timestamp: ordered by id, so the numbers stay stable. The id is used to sort and never shown.
+ */
+export function runOrdinals(runs: { batch_id: string; created_at: string }[]): Map<string, number> {
+  const t = (r: { created_at: string }) => Date.parse(r.created_at) || 0;
+  const sorted = [...runs].sort((a, b) => t(a) - t(b) || a.batch_id.localeCompare(b.batch_id));
+  return new Map(sorted.map((r, i) => [r.batch_id, i + 1]));
+}
+
+/** "Katy, TX, 26 Nov" from a run name written by gtm/scrape.py ("Katy TX 2026-11-26") or the sheet import ("Sheet import 2026-11-24"); falls back to the name and created_at. */
+export function runPlace(name: string, createdAt: string): string {
+  const full = /^(.+?)\s+([A-Z]{2})\s+(\d{4}-\d{2}-\d{2})$/.exec(name.trim());
+  if (full) return `${full[1]}, ${full[2]}, ${shortDate(full[3])}`;
+  const dated = /^(.+?)\s+(\d{4}-\d{2}-\d{2})$/.exec(name.trim());
+  return dated ? `${dated[1]}, ${shortDate(dated[2])}` : `${name.trim() || "n/a"}, ${shortDate(createdAt)}`;
+}
+
+/** "Run 12 (Katy, TX, 26 Nov)": the heading of a scrape or import run. */
+export const runTitle = (ordinal: number, name: string, createdAt: string) => `Run ${ordinal} (${runPlace(name, createdAt)})`;
+
+export const batchTitle = (batchNo: number) => `Batch ${String(batchNo).padStart(2, "0")}`;
+
+export type BatchState = { state: string; kind: BadgeKind; line: string; drafted: number; sent: number };
+
+/**
+ * The state of one outreach batch, in plain words, always with "x of 100 numbered, y drafted, z sent".
+ * `leads` counts the base too (leads counted outside the OS), so a full batch can hold leads the OS has no status for: only OS leads are in the other counts.
+ * drafted = leads that have a draft (still drafted, sent or replied); sent = leads that went out (sent, replied or booked); a lead that bounced later is in neither.
+ * Order: under 100 = Filling; nothing left to send but something sent = Done; an unapproved lead = Full, waiting for approval; an approved lead without a draft = Drafting;
+ * drafts waiting or sending under way = Sending; a full batch with none of these = Full.
+ */
+export function batchState(b: Pick<OutreachBatch, "leads" | "selected" | "approved" | "drafted" | "sent" | "replied">): BatchState {
+  const sent = b.sent + b.replied, drafted = b.drafted + sent, pending = b.selected + b.drafted;
+  const line = `${b.leads} of ${BATCH_SIZE} numbered, ${drafted} drafted, ${sent} sent`;
+  const is = (state: string, kind: BadgeKind): BatchState => ({ state, kind, line, drafted, sent });
+  if (b.leads < BATCH_SIZE) return is("Filling", "wait");
+  if (pending === 0 && sent > 0) return is("Done", "ok");
+  if (b.selected > b.approved) return is("Full, waiting for approval", "warn");
+  if (b.selected > 0) return is("Drafting", "wait");
+  if (pending > 0 || sent > 0) return is("Sending", "ok");
+  return is("Full", "idle");
+}
+
+/** What to do next for a batch state (the page header's button); nothing while it is filling or done. */
+export function batchNext(state: string): { href: string; label: string } | undefined {
+  if (state === "Full, waiting for approval") return { href: "/review", label: "Approve leads on Review" };
+  if (state === "Drafting") return { href: "/drafts", label: "Write the drafts" };
+  if (state === "Sending") return { href: "/send", label: "Go to Send" };
+  return undefined;
+}
+
+/** The page header sentence: the newest batch (highest number, the first card) and its state line. */
+export function batchesSummary(cards: Pick<OutreachBatch, "batch_no" | "leads" | "selected" | "approved" | "drafted" | "sent" | "replied">[]): string {
+  const b = cards[0];
+  if (!b) return "No batch has a number yet. A lead gets one when it is chosen.";
+  const s = batchState(b);
+  return `${batchTitle(b.batch_no)} is the newest batch. ${s.state}: ${s.line}.`;
+}
+
+/**
+ * The Autopilot state (stored by gtm/autopilot.py or the Pause button) in plain words, with a badge kind and one sentence on what to do.
+ * `on` is the autopilot_on switch: when it is off the card reads Off (or Paused by you), whatever stale state text is stored.
+ */
+export function autopilotWords(state: string, on: boolean): { kind: BadgeKind; word: string; detail: string } {
+  if (!on) return state === "paused by owner"
+    ? { kind: "idle", word: "Paused by you", detail: "Press Resume to continue. Autopilot never approves leads or sends." }
+    : { kind: "idle", word: "Off", detail: "Autopilot is not queuing anything. Press Start to let it fill the open batch." };
+  if (state === "running") return { kind: "ok", word: "Running", detail: "It queues the next step on its own, one at a time. It never approves leads or sends." };
+  if (state === "waiting_approval") return { kind: "warn", word: "Waiting for your approval", detail: "The open batch is full or enough leads wait for approval. Approve leads on the Review page." };
+  if (state === "paused: spend limit") return { kind: "warn", word: "Paused: spend limit reached", detail: "Raise the limit and press Resume." };
+  if (state === "paused: daily cap") return { kind: "warn", word: "Paused: daily cap reached", detail: "It tries again on the next UTC day." };
+  if (state === "paused: out of credits") return { kind: "bad", word: "Paused: out of credits", detail: "Add credit with the provider, then press Resume." };
+  if (state === "paused: errors") return { kind: "bad", word: "Paused: errors", detail: "The last three jobs failed. Look at them in Settings, then press Resume." };
+  if (state === "paused: no tiles left") return { kind: "warn", word: "Paused: no map areas left", detail: "Every map area is scraped or running." };
+  if (state === "paused: walk found nothing (3 in a row)") return { kind: "warn", word: "Paused: three scrapes in a row found nothing", detail: "Look at the scrape results, then press Resume." };
+  if (state.startsWith("paused: ")) return { kind: "warn", word: `Paused: ${state.slice(8)}`, detail: "Fix the cause, then press Resume." };
+  return { kind: "idle", word: humanize(state), detail: "" };
+}
+
+/** Plain word and badge kind for a job status. */
+export function jobStatusInfo(status: string | null | undefined): { kind: BadgeKind; word: string } {
+  const known: Record<string, { kind: BadgeKind; word: string }> = {
+    queued: { kind: "wait", word: "Queued" }, running: { kind: "wait", word: "Running" }, done: { kind: "ok", word: "Done" },
+    failed: { kind: "bad", word: "Failed" }, paused_budget: { kind: "warn", word: "Paused: out of budget" }, cancelled: { kind: "idle", word: "Cancelled" },
+  };
+  return !status ? { kind: "idle", word: "n/a" } : known[status] ?? { kind: "idle", word: humanize(status) };
+}
+
+/** Job arguments in words: the run after --batch becomes its title (an id that is not in `titles` is never shown), known flags get a plain word. */
+export function argvWords(argv: string[], titles: Map<string, string>): string {
+  const flags: Record<string, string> = { "--retry-no-buyer": "retry", "--named-only": "named owners only" };
+  const out: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--batch") out.push(titles.get(argv[++i]) ?? "a run that no longer exists");
+    else out.push(flags[argv[i]] ?? argv[i]);
+  }
+  return out.join(", ") || "n/a";
+}

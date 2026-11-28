@@ -6,7 +6,10 @@ import type { JobRow } from "../lib/runnow";
 
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://127.0.0.1:1";
 process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "unit-test-key";
-const { batchCards, isEmptyRun, limitInputs, outreachRows, retryArgv, retryOpen, retryWhy } = await import("../lib/batches");
+const {
+  argvWords, autopilotWords, batchCards, batchNext, batchState, batchesSummary, isEmptyRun, jobStatusInfo, limitInputs, outreachRows, retryArgv, retryOpen, retryWhy,
+  money, runOrdinals, runTitle, shortDate, shortDateTime,
+} = await import("../lib/batches");
 
 let n = 0;
 const job = (kind: string, status: string, argv: string[]): JobRow => ({
@@ -55,5 +58,87 @@ assert.equal(isEmptyRun({ batch_id: "B1", scraped: "0" as unknown as number }, [
 assert.deepEqual(limitInputs(5), { limit: "5", noLimit: false });
 assert.deepEqual(limitInputs(0.5), { limit: "0.5", noLimit: false });
 assert.deepEqual(limitInputs(0), { limit: "", noLimit: true }, "0 = no limit: box ticked, field empty so unticking cannot silently start with 0");
+
+// runOrdinals: display-only numbering, oldest run is Run 1, whatever the input order
+const ord = runOrdinals([
+  { batch_id: "c", created_at: "2026-11-26T09:00:00+00:00" }, { batch_id: "a", created_at: "2026-11-24T09:00:00+00:00" }, { batch_id: "b", created_at: "2026-11-25T09:00:00+00:00" },
+]);
+assert.deepEqual(["a", "b", "c"].map((k) => ord.get(k)), [1, 2, 3], "oldest is Run 1");
+assert.equal(ord.size, 3);
+const tie = runOrdinals([{ batch_id: "y", created_at: "2026-11-24T09:00:00Z" }, { batch_id: "x", created_at: "2026-11-24T09:00:00Z" }]);
+assert.deepEqual([tie.get("x"), tie.get("y")], [1, 2], "same timestamp: ordered by id so the numbers are stable");
+assert.equal(runOrdinals([]).size, 0, "no runs, no numbers");
+assert.deepEqual(runOrdinals([{ batch_id: "b", created_at: "2026-11-25T09:00:00Z" }, { batch_id: "a", created_at: "2026-11-24T09:00:00Z" }]).get("b"), 2, "newest-first input gives the same numbers");
+assert.equal(runOrdinals([{ batch_id: "a", created_at: "2026-11-24T09:00:00.123+00:00" }, { batch_id: "b", created_at: "2026-11-24T09:00:00+00:00" }]).get("a"), 2, "fractional seconds sort after the whole second");
+
+// shortDate and runTitle: "Run 12 (Katy, TX, 26 Nov)", the id is never shown
+assert.equal(shortDate("2026-11-26"), "26 Nov"); assert.equal(shortDate("2026-11-05T10:00:00Z"), "5 Nov", "no leading zero");
+assert.equal(shortDate(""), "n/a"); assert.equal(shortDate(null), "n/a"); assert.equal(shortDate("garbage"), "n/a");
+assert.equal(runTitle(12, "Katy TX 2026-11-26", "2026-11-26T09:00:00Z"), "Run 12 (Katy, TX, 26 Nov)");
+assert.equal(runTitle(3, "Salt Lake City UT 2026-12-01", "2026-12-01T09:00:00Z"), "Run 3 (Salt Lake City, UT, 1 Dec)", "a multi-word city keeps its words");
+assert.equal(runTitle(1, "Sheet import 2026-11-24", "2026-11-24T09:00:00Z"), "Run 1 (Sheet import, 24 Nov)", "no state: name without its date, then the date");
+assert.equal(runTitle(2, "Odd name", "2026-11-20T10:00:00Z"), "Run 2 (Odd name, 20 Nov)", "a name with no date uses created_at");
+assert.equal(runTitle(4, "Katy TX 2026-11-26", "2026-11-27T09:00:00Z"), "Run 4 (Katy, TX, 26 Nov)", "the date in the name wins over created_at");
+
+// batchState: the five words, then "x of 100 numbered, y drafted, z sent"
+const bs = (o: Partial<{ leads: number; selected: number; approved: number; drafted: number; sent: number; replied: number }>) =>
+  batchState({ leads: 100, selected: 0, approved: 0, drafted: 0, sent: 0, replied: 0, ...o });
+const f1 = bs({ leads: 40, selected: 10 });
+assert.equal(f1.state, "Filling"); assert.equal(f1.kind, "wait"); assert.equal(f1.line, "40 of 100 numbered, 0 drafted, 0 sent");
+assert.equal(bs({ leads: 99, selected: 5, approved: 5 }).state, "Filling", "99 is still filling, even when everything is approved");
+const b3 = bs({ selected: 63, approved: 0, drafted: 5 });
+assert.equal(b3.state, "Full, waiting for approval"); assert.equal(b3.kind, "warn"); assert.equal(b3.line, "100 of 100 numbered, 5 drafted, 0 sent", "Batch 03 today: full, not finished");
+assert.equal(bs({ selected: 63, approved: 62, drafted: 5 }).state, "Full, waiting for approval", "one unapproved lead is enough");
+assert.equal(bs({ selected: 20, approved: 20, drafted: 10 }).state, "Drafting", "all approved, some still need a draft");
+assert.equal(bs({ selected: 0, approved: 0, drafted: 30 }).state, "Sending", "every draft written, none sent yet: next is sending");
+const sn = bs({ drafted: 20, sent: 10 });
+assert.equal(sn.state, "Sending"); assert.equal(sn.kind, "ok"); assert.equal(sn.line, "100 of 100 numbered, 30 drafted, 10 sent", "drafted counts leads that have a draft, sent ones included");
+const dn = bs({ sent: 60, replied: 8 });
+assert.equal(dn.state, "Done"); assert.equal(dn.line, "100 of 100 numbered, 68 drafted, 68 sent", "replied leads were sent; the 32 outside the OS are counted as numbered only");
+assert.equal(bs({ selected: 5, approved: 2, sent: 10 }).state, "Full, waiting for approval", "sending started but a lead still needs approval: approval first");
+assert.equal(bs({}).state, "Full", "full with nothing waiting and nothing sent: no invented progress");
+assert.equal(bs({ leads: 101, sent: 1 }).state, "Done", "over 100 counts as full");
+assert.deepEqual(["Filling", "Full, waiting for approval", "Drafting", "Sending", "Done"].map((w) => batchNext(w)?.href ?? null), [null, "/review", "/drafts", "/send", null], "next action per state");
+assert.equal(batchNext("Full"), undefined);
+
+// batchesSummary: the page header sentence
+assert.equal(batchesSummary([]), "No batch has a number yet. A lead gets one when it is chosen.");
+assert.equal(batchesSummary(cards.slice(0, 1)), "Batch 04 is the newest batch. Filling: 1 of 100 numbered, 1 drafted, 0 sent.");
+assert.equal(batchesSummary([{ ...cards[1], leads: 100, selected: 63, approved: 0, drafted: 5, sent: 0 }]), "Batch 03 is the newest batch. Full, waiting for approval: 100 of 100 numbered, 5 drafted, 0 sent.");
+
+// autopilotWords: stored state to plain words; "on" wins when autopilot is off
+const aw = (s: string, on: boolean) => autopilotWords(s, on);
+assert.deepEqual([aw("off", false).kind, aw("off", false).word], ["idle", "Off"]);
+assert.deepEqual([aw("running", true).kind, aw("running", true).word], ["ok", "Running"]);
+assert.deepEqual([aw("running", false).kind, aw("running", false).word], ["idle", "Off"], "a stale running state while off reads as off");
+assert.deepEqual([aw("paused by owner", false).kind, aw("paused by owner", false).word], ["idle", "Paused by you"]);
+assert.equal(aw("waiting_approval", true).kind, "warn"); assert.equal(aw("waiting_approval", true).word, "Waiting for your approval");
+assert.equal(aw("paused: spend limit", true).word, "Paused: spend limit reached"); assert.equal(aw("paused: spend limit", true).kind, "warn");
+assert.equal(aw("paused: daily cap", true).word, "Paused: daily cap reached");
+assert.equal(aw("paused: out of credits", true).kind, "bad"); assert.equal(aw("paused: out of credits", true).word, "Paused: out of credits");
+assert.equal(aw("paused: errors", true).kind, "bad");
+assert.equal(aw("paused: no tiles left", true).word, "Paused: no map areas left");
+assert.equal(aw("paused: walk found nothing (3 in a row)", true).word, "Paused: three scrapes in a row found nothing");
+assert.deepEqual([aw("paused: some new reason", true).kind, aw("paused: some new reason", true).word], ["warn", "Paused: some new reason"], "an unknown pause reason is shown, not hidden");
+assert.deepEqual([aw("weird_state", true).kind, aw("weird_state", true).word], ["idle", "weird state"]);
+assert.ok(aw("running", true).detail.length > 0 && aw("off", false).detail.length > 0, "every state explains itself");
+
+// jobStatusInfo: plain word and badge kind for a job status
+assert.deepEqual(["queued", "running", "done", "failed", "paused_budget", "cancelled"].map((s) => jobStatusInfo(s).word), ["Queued", "Running", "Done", "Failed", "Paused: out of budget", "Cancelled"]);
+assert.deepEqual(["queued", "running", "done", "failed", "paused_budget", "cancelled"].map((s) => jobStatusInfo(s).kind), ["wait", "wait", "ok", "bad", "warn", "idle"]);
+assert.deepEqual([jobStatusInfo("odd_one").kind, jobStatusInfo("odd_one").word], ["idle", "odd one"]); assert.equal(jobStatusInfo(null).word, "n/a");
+
+// argvWords: job arguments in words, run ids replaced by run titles
+const names = new Map([["B1", "Run 2 (Katy, TX, 26 Nov)"]]);
+assert.equal(argvWords(["--batch", "B1", "--retry-no-buyer", "--named-only"], names), "Run 2 (Katy, TX, 26 Nov), retry, named owners only");
+assert.equal(argvWords(["--batch", "GONE"], names), "a run that no longer exists", "an unknown id is never shown");
+assert.equal(argvWords([], names), "n/a");
+assert.equal(argvWords(["--batch", "B1", "--limit"], names), "Run 2 (Katy, TX, 26 Nov), --limit", "other flags stay as they are");
+
+// shortDateTime and money: the labels on dates and dollars
+assert.equal(shortDateTime("2026-11-26T14:05:33.123+00:00"), "26 Nov, 14:05 UTC", "Supabase timestamps are UTC");
+assert.equal(shortDateTime("2026-11-26T19:05:00+05:00"), "26 Nov, 14:05 UTC", "another offset is converted, never misread");
+assert.equal(shortDateTime(null), "n/a"); assert.equal(shortDateTime("nope"), "n/a");
+assert.deepEqual([money(0), money(2), money(0.0123), money(0.5), money(12.345)], ["$0.00", "$2.00", "$0.0123", "$0.50", "$12.35"], "cents; four decimals only for a tiny non-zero amount");
 
 console.log("batches_unit: all checks passed");
