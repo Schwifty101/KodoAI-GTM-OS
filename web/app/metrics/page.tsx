@@ -1,6 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { BarChartBox, LineChartBox, StackedBarBox } from "@/components/ui/Charts";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Section } from "@/components/ui/Section";
+import { StatCard } from "@/components/ui/StatCard";
 import { supabase } from "@/lib/supabase";
 import { fetchAll } from "@/lib/fetchAll";
 import { useRequireSession } from "@/lib/useRequireSession";
@@ -12,12 +19,13 @@ import {
   addSpend, allocateSpend, batchRows, byAngle, hint0017, historyRows, isTestLead, isTestRun, perUnit, previousRange, pricedUsd, spendFrom, undatedCounts, whereLeadsDie,
   type CostDay, type Grain, type HistoryRow, type LeadRow, type Prices, type Spend, type TouchRow,
 } from "@/lib/metrics";
+import { batchFunnelChart, chartMoney, costBars, dieRows, historyChart, metricsHeader, providerBars, providerLabel, unpricedText } from "@/lib/metricsCharts";
 import { loadMetricsData } from "@/lib/metricsData";
 import { defaultFrom, kOf, money, spendText } from "@/lib/metricsFormat";
 
 type Counts = Record<string, number>;
 
-// The scrape-run table (one row per run, from the batch_metrics view). Kept as detail at the bottom.
+// The scrape-run table (one row per run, from the batch_metrics view). Kept as detail.
 const STAGES: { key: string; label: string; hint: string }[] = [
   { key: "scraped", label: "Scraped", hint: "places from Google Maps" },
   { key: "cleaned", label: "Kept", hint: "passed the cleaning rules" },
@@ -42,6 +50,10 @@ const total = (rows: HistoryRow[]): HistoryRow => rows.reduce((a, r) => {
   return a;
 }, { start: "", scraped: 0, owners: 0, touch1: 0, followups: 0, bounces: 0, replies: 0, booked: 0, spend: {} } as HistoryRow);
 type Data = { leads: LeadRow[]; touches: TouchRow[]; costs: CostDay[] };
+const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+const GRAINS: { value: Grain; label: string }[] = [
+  { value: "day", label: "Day" }, { value: "week", label: "Week (starts Monday)" }, { value: "month", label: "Month" }, { value: "quarter", label: "Quarter" },
+];
 
 function Cells({ row }: { row: Counts }) {
   return (
@@ -50,7 +62,7 @@ function Cells({ row }: { row: Counts }) {
         const v = row[s.key];
         const prev = i === 0 ? 0 : row[STAGES[i - 1].key];
         return (
-          <td key={s.key}>
+          <td key={s.key} data-label={s.label}>
             {v}
             {prev ? <span className="muted"> {Math.round((100 * v) / prev)}%</span> : null}
           </td>
@@ -65,7 +77,7 @@ function FunnelCells({ f }: { f: Funnel }) {
     <>
       {COLS.map((c) => {
         const p = c.of ? pct(f[c.key], f[c.of]) : null;
-        return <td key={c.key}>{f[c.key]}{p && <span className="muted"> {p}</span>}</td>;
+        return <td key={c.key} data-label={c.label}>{f[c.key]}{p && <span className="muted"> {p}</span>}</td>;
       })}
     </>
   );
@@ -140,9 +152,9 @@ export default function Metrics() {
   const pickGrain = (g: Grain) => { setGrain(g); if (isDate(to)) setFrom(defaultFrom(g, to)); };
   const hCells = (r: HistoryRow) => (
     <>
-      {H_COLS.map((k) => <td key={k}>{r[k]}</td>)}
-      <td>{sp(r.spend)}</td>
-      <td>{sp(perUnit(r.spend, r.owners))}</td>
+      {H_COLS.map((k, i) => <td key={k} data-label={H_LABELS[i]}>{r[k]}</td>)}
+      <td data-label="Spend">{sp(r.spend)}</td>
+      <td data-label="Cost per verified owner (approximate)">{sp(perUnit(r.spend, r.owners))}</td>
     </>
   );
 
@@ -151,194 +163,284 @@ export default function Metrics() {
   const all: Counts = Object.fromEntries(STAGES.map((s) => [s.key, runs.reduce((a, r) => a + Number(counts(r)[s.key] ?? 0), 0)]));
   const otherText = Object.entries(d.other).sort((a, b) => b[1] - a[1]).map(([s, n]) => `${n} ${s}`).join(", ");
 
+  // Charts
+  const allSpend = spendFrom(data.costs);
+  const spendValue = mErr ? "n/a" : chartMoney(pricedUsd(allSpend, prices));
+  const spendNote = mErr ? undefined : unpricedText(allSpend, prices).join(", ");
+  const everLoaded = loaded && mLoaded;
+  const header = metricsHeader(everLoaded && !err ? { sent: d.all.sent, replied: d.all.replied, spend: spendValue } : null);
+  const bf = batchFunnelChart(d.batches);
+  const cb = costBars(bRows, prices);
+  const pb = providerBars(inRange, prices);
+  const hc = hist && historyChart(hist.rows, grain);
+  const hTotal = hist && total(hist.rows);
+  const dr = dieRows(dies);
+  const batchCredits = bRows.map((b) => ({ name: batchLabel(b.batch_no), credits: unpricedText(b.spend, prices) })).filter((b) => b.credits.length > 0);
+
   return (
     <>
-      <h1>Metrics</h1>
-      <p className="muted">
-        Batches use the Touch 1 cohort (leads whose Touch 1 was sent); history uses event dates. This page is UTC.
-      </p>
+      <PageHeader
+        title="Metrics"
+        summary={err ? "Some numbers could not be loaded." : header.summary}
+        next={err ? undefined : header.next}
+      />
       {mErr && <p className="err">{mErr}</p>}
-
-      <h2>Batches of 100</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Batch</th><th>Fill</th><th>Sent</th>
-            <th title="bounced of sent">Bounced</th>
-            <th title="of delivered (sent minus bounced)">Replied</th>
-            <th title="of delivered">Positive</th>
-            <th title="of delivered">Booked</th>
-            <th title="each scrape run's spend split equally over its verified owners">Allocated spend</th>
-            <th>Cost per verified owner</th>
-            <th>Cost per reply</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bRows.map((b) => (
-            <tr key={b.batch_no}>
-              <td>{batchLabel(b.batch_no)}</td>
-              <td>{fillLabel({ leads: b.fill })}{b.base > 0 && <span className="muted"> (includes {b.base} outside the OS: no cost, no outcomes)</span>}</td>
-              <td>sent {b.sent}, delivered {b.delivered}</td>
-              <td>{kOf(b.bounced, b.sent)}</td>
-              <td>{kOf(b.replied, b.delivered)}</td>
-              <td>{kOf(b.positive, b.delivered)}</td>
-              <td>{kOf(b.booked, b.delivered)}</td>
-              <td>{sp(b.spend)}</td>
-              <td>{sp(perUnit(b.spend, b.owners))}</td>
-              <td>{sp(perUnit(b.spend, b.replied))}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {mLoaded && !mErr && bRows.length === 0 && <p className="muted">No batch numbers yet: leads get one when select picks them.</p>}
-      <p className="muted">
-        Allocated spend is a living number: it moves while enrichment and drafting continue. Unpriced credits are shown as credits, not dollars (set prices on the Settings page).
-      </p>
-
-      <h3>Pipeline by batch</h3>
-      <p className="muted">
-        One row per outreach batch of 100 (Batch 03 and later; earlier batches are not in the OS). The small percentage is the share of the column named in the header hint:
-        sent is of drafted, bounced and replied are of sent, positive is of replied.
-      </p>
       {err && <p className="err">{err}</p>}
-      <table>
-        <thead>
-          <tr>
-            <th>Batch</th>
-            {COLS.map((c) => (
-              <th key={c.key} title={[c.hint, c.of && `share of ${COLS.find((x) => x.key === c.of)!.label.toLowerCase()}`].filter(Boolean).join("; ") || undefined}>{c.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {d.batches.map((b) => (
-            <tr key={b.batch_no}>
-              <td>{batchLabel(b.batch_no)}</td>
-              <FunnelCells f={b.f} />
-            </tr>
-          ))}
-          <tr title="Leads with no batch number that are cleaned or further on, plus any sent or replied lead that was never numbered">
-            <td>In the pipeline, not yet in a batch</td>
-            <FunnelCells f={d.pipeline} />
-          </tr>
-          <tr>
-            <td><strong>All</strong></td>
-            <FunnelCells f={d.all} />
-          </tr>
-        </tbody>
-      </table>
+      {!everLoaded && !err && <p className="muted">Loading…</p>}
+
+      {everLoaded && !err && (
+        <div className="grid">
+          <StatCard label="First emails sent" value={d.all.sent} hint={d.all.sent > 0 ? `of ${d.all.drafted} drafts written` : "Nothing sent yet"} />
+          <StatCard label="Replies" value={d.all.replied} hint={d.all.sent > 0 ? `of ${d.all.sent} sent` : "Nothing sent yet"} />
+          <StatCard label="Spend recorded" value={spendValue} hint={spendNote ? `Not priced: ${spendNote}` : "All time, in priced dollars"} />
+        </div>
+      )}
+
+      <h2>Batches</h2>
+      {d.batches.length === 0 ? (
+        loaded && !err && <EmptyState text="No batch numbers yet. A lead gets a batch number when it is chosen." action={<Link className="btn" href="/batches">Open Batches</Link>} />
+      ) : (
+        <>
+          <StackedBarBox title="Where each batch stands" summary={bf.summary} rows={bf.rows} series={bf.series} />
+          <p className="muted">
+            Only leads the OS numbered are counted: a batch also holds leads from Notion, and those are not here.
+            {bf.hidden > 0 && ` The newest 4 batches are drawn; ${plural(bf.hidden, "older batch is", "older batches are")} in Details.`}
+          </p>
+        </>
+      )}
       {Object.entries(base).map(([n, b]) => {
         const r = d.batches.find((x) => x.batch_no === Number(n));
         return (
           <p className="muted" key={n}>
-            {batchLabel(Number(n))} also holds {b} leads outside the OS (Notion). They are not in the counts above{r && `; counting them the batch is ${fillLabel({ leads: r.f.leads }, b)}`}.
+            {batchLabel(Number(n))} also holds {b} leads outside the OS (Notion). They are not in these numbers{r && `; counting them the batch is ${fillLabel({ leads: r.f.leads }, b)}`}.
           </p>
         );
       })}
-      {otherText && <p className="muted">Not in the table, not in play: {otherText} (scraped, rejected by the cleaning rules, no verified owner, or suppressed).</p>}
-      {loaded && !err && d.batches.length === 0 && <p className="muted">No batch numbers yet: leads get one when select picks them.</p>}
 
       <h2>Money</h2>
-      <h3>By provider, {rangeOk ? `${from} to ${to}` : "no valid range"} (the History range)</h3>
-      <table>
-        <thead>
-          <tr><th>Provider</th><th>Recorded dollars</th><th>Credits or units</th><th>Priced dollars</th></tr>
-        </thead>
-        <tbody>
-          {providers.map(([prov, v]) => (
-            <tr key={prov}>
-              <td>{prov}</td><td>{money(v.usd)}</td><td>{Math.round(v.units * 100) / 100}</td><td>{money(pricedUsd({ [prov]: v }, prices))}</td>
-            </tr>
-          ))}
-          {providers.length > 0 && (
-            <tr><td><strong>All providers</strong></td><td>{money(providers.reduce((a, [, v]) => a + v.usd, 0))}</td><td></td><td>{money(pricedUsd(inRange, prices))}</td></tr>
-          )}
-        </tbody>
-      </table>
-      {mLoaded && !mErr && rangeOk && providers.length === 0 && <p className="muted">No spend recorded in this range.</p>}
-      <h3>Where all spend went</h3>
-      <table>
-        <thead><tr><th>Bucket</th><th>Spend</th></tr></thead>
-        <tbody>
-          {buckets.map(([label, s]) => <tr key={label}><td>{label}</td><td>{sp(s)}</td></tr>)}
-          <tr><td><strong>Sum of the four buckets</strong></td><td>{sp(bucketSum)}</td></tr>
-          <tr><td><strong>Total spend</strong></td><td>{sp(spendFrom(data.costs))}</td></tr>
-        </tbody>
-      </table>
-      <p className="muted">The sum of the four buckets equals total spend. Groq is tokens and never becomes money.</p>
-
-      <h2>History</h2>
-      <p>
-        <label>Grain{" "}
-          <select value={grain} onChange={(e) => pickGrain(e.target.value as Grain)}>
-            <option value="day">day</option><option value="week">week (Monday start)</option><option value="month">month</option><option value="quarter">quarter</option>
-          </select>
-        </label>{" "}
-        <label>From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>{" "}
-        <label>To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-      </p>
-      {!rangeOk && <p className="err">Pick a from date on or before the to date.</p>}
-      {hist && (
+      {mLoaded && !mErr && bRows.length === 0 && <p className="muted">No batch numbers yet, so no cost per batch.</p>}
+      {bRows.length >= 2 && (
         <>
-          <table>
-            <thead>
-              <tr>
-                <th>Period start</th>
-                {H_LABELS.map((l) => <th key={l}>{l}</th>)}
-                <th>Spend</th>
-                <th title="period spend divided by that period's verified owners; enrichment can finish later">Cost per verified owner (approximate)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {hist.rows.map((r) => <tr key={r.start}><td>{r.start}</td>{hCells(r)}</tr>)}
-              <tr><td><strong>This range</strong></td>{hCells(total(hist.rows))}</tr>
-              <tr className="muted"><td>Previous range, {hist.prev.from} to {hist.prev.to}</td>{hCells(total(hist.prevRows))}</tr>
-            </tbody>
-          </table>
-          <p className="muted">
-            Counts and money only; rates live in Batches of 100. Scraped and verified owners by lead creation date, sends by sent time, bounces and replies by outcome time, booked by booking time.
-          </p>
+          <BarChartBox
+            title="Cost per batch" summary={`Spend allocated to each batch: ${cb.map((r) => `${r.name} ${chartMoney(r.value)}`).join(", ")}.`}
+            rows={cb} format={chartMoney} valueLabel="Spend (US dollars)"
+          />
+          {batchCredits.map((b) => <p className="muted" key={b.name}>{b.name} also used {b.credits.join(", ")} (no price set).</p>)}
         </>
       )}
+      {bRows.length === 1 && (
+        <p>{batchLabel(bRows[0].batch_no)} has cost {chartMoney(cb[0].value)} so far{batchCredits[0] ? `, plus ${batchCredits[0].credits.join(", ")} (no price set)` : ""}.</p>
+      )}
+      {bRows.length > 0 && <p className="muted">Each scrape run's spend is split equally over its verified owners, so these numbers move while owners are still being found.</p>}
+
+      {!rangeOk ? <p className="muted">Pick a valid date range under History to see spend by provider.</p>
+        : pb.rows.length >= 2 ? (
+          <BarChartBox
+            title={`Spend by provider, ${from} to ${to}`} summary={`Spend by provider in this range: ${pb.rows.map((r) => `${r.name} ${chartMoney(r.value)}`).join(", ")}.`}
+            rows={pb.rows} format={chartMoney} valueLabel="Spend (US dollars)"
+          />
+        ) : pb.rows.length === 1 ? <p>In {from} to {to} only {pb.rows[0].name} spent anything: {chartMoney(pb.rows[0].value)}.</p>
+          : mLoaded && !mErr && <p className="muted">No spend recorded from {from} to {to}.</p>}
+      {rangeOk && pb.unpriced.length > 0 && <p className="muted">Not in the bars because no price is set (see Settings): {pb.unpriced.join(", ")}. The dates come from History below.</p>}
+
+      <h2>History</h2>
+      <div className="bar">
+        <Field label="Group by">
+          <select value={grain} onChange={(e) => pickGrain(e.target.value as Grain)}>
+            {GRAINS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+          </select>
+        </Field>
+        <Field label="From"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+        <Field label="To"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+      </div>
+      {!rangeOk && <p className="err">Pick a from date on or before the to date.</p>}
+      {hc && hTotal && (
+        <LineChartBox
+          title={`What happened each ${grain}`}
+          summary={`From ${from} to ${to}: ${plural(hTotal.scraped, "lead", "leads")} found, ${hTotal.owners} with an owner and email, ${plural(hTotal.touch1, "first email", "first emails")} sent, ${plural(hTotal.replies, "reply", "replies")}.`}
+          rows={hc.rows} series={hc.series}
+        />
+      )}
+      <p className="muted">Dates on this page are UTC. Leads count on the day they were found, emails on the day sent, bounces and replies on the day they came in.</p>
       {(undated.bounces + undated.replies > 0 || undated.booked > 0) && (
         <p className="muted">{undated.bounces + undated.replies} outcomes and {undated.booked} bookings have no date: recorded before migration 0017.</p>
       )}
 
+      <h2>Where leads die</h2>
+      {dr.rows.length >= 2 ? (
+        <>
+          <BarChartBox
+            title="Leads dropped, by reason" summary={`Leads dropped, most common first: ${dr.rows.slice(0, 3).map((r) => `${r.name} ${r.value}`).join(", ")}${dr.rows.length > 3 ? " and more" : ""}.`}
+            rows={dr.rows} valueLabel="Leads"
+          />
+          <ul>
+            {dr.notes.map((r) => <li key={r.name}><strong>{r.name}</strong>: {r.sentence}</li>)}
+          </ul>
+        </>
+      ) : dr.rows.length === 1 ? <p><strong>{dr.rows[0].value}</strong> leads dropped, all for one reason. {dr.notes[0].sentence}</p>
+        : mLoaded && !mErr && <p className="muted">No leads have been dropped yet.</p>}
+
       <h2>Angles</h2>
-      <p>
-        <label>Batch{" "}
-          <select value={angleBatch} onChange={(e) => setAngleBatch(e.target.value)}>
-            <option value="">All numbered leads</option>
-            {batchNos.map((n) => <option key={n} value={n}>{batchLabel(n)}</option>)}
-          </select>
-        </label>
-      </p>
-      <table>
-        <thead>
-          <tr><th>Vector</th><th>Lane</th><th>Leads</th><th>Sent</th><th>Bounced</th><th>Replied</th><th>Positive</th><th>Booked</th></tr>
-        </thead>
-        <tbody>
-          {angles.map((a) => (
-            <tr key={`${a.vector}|${a.lane}`}>
-              <td>{a.vector}</td><td>{a.lane}</td><td>{a.leads}</td><td>{kOf(a.sent, a.leads)}</td>
-              <td>{kOf(a.bounced, a.sent)}</td><td>{kOf(a.replied, a.delivered)}</td><td>{kOf(a.positive, a.delivered)}</td><td>{kOf(a.booked, a.delivered)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Field label="Batch">
+        <select value={angleBatch} onChange={(e) => setAngleBatch(e.target.value)}>
+          <option value="">All numbered leads</option>
+          {batchNos.map((n) => <option key={n} value={n}>{batchLabel(n)}</option>)}
+        </select>
+      </Field>
+      {angles.length > 0 && (
+        <table className="table table-cards">
+          <thead>
+            <tr><th>Vector</th><th>Lane</th><th>Leads</th><th>Sent</th><th>Bounced</th><th>Replied</th><th>Positive</th><th>Booked</th></tr>
+          </thead>
+          <tbody>
+            {angles.map((a) => (
+              <tr key={`${a.vector}|${a.lane}`}>
+                <td data-label="Vector">{a.vector}</td><td data-label="Lane">{a.lane}</td><td data-label="Leads">{a.leads}</td><td data-label="Sent">{kOf(a.sent, a.leads)}</td>
+                <td data-label="Bounced">{kOf(a.bounced, a.sent)}</td><td data-label="Replied">{kOf(a.replied, a.delivered)}</td>
+                <td data-label="Positive">{kOf(a.positive, a.delivered)}</td><td data-label="Booked">{kOf(a.booked, a.delivered)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {mLoaded && !mErr && angles.length === 0 && <p className="muted">No numbered leads yet.</p>}
 
-      <h2>Where leads die</h2>
-      <table>
-        <thead><tr><th>Reason</th><th>Leads</th></tr></thead>
-        <tbody>{dies.map((r) => <tr key={r.reason}><td>{r.reason}</td><td>{r.n}</td></tr>)}</tbody>
-      </table>
-      {mLoaded && !mErr && dies.length === 0 && <p className="muted">No rejected or no_buyer leads.</p>}
+      <h2>All the numbers</h2>
+      <Section title="Details">
+        <p className="muted">
+          The tables behind the charts. Batches count leads whose Touch 1 was sent; history counts events by their own dates. All dates are UTC.
+        </p>
 
-      <details>
-        <summary><h2 style={{ display: "inline" }}>Scrape runs and previous cost table (detail)</h2></summary>
+        <h3>Batches of 100</h3>
+        <table className="table table-cards">
+          <thead>
+            <tr>
+              <th>Batch</th><th>Fill</th><th>Sent</th>
+              <th title="bounced of sent">Bounced</th>
+              <th title="of delivered (sent minus bounced)">Replied</th>
+              <th title="of delivered">Positive</th>
+              <th title="of delivered">Booked</th>
+              <th title="each scrape run's spend split equally over its verified owners">Allocated spend</th>
+              <th>Cost per verified owner</th>
+              <th>Cost per reply</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bRows.map((b) => (
+              <tr key={b.batch_no}>
+                <td data-label="Batch">{batchLabel(b.batch_no)}</td>
+                <td data-label="Fill">{fillLabel({ leads: b.fill })}{b.base > 0 && <span className="muted"> (includes {b.base} outside the OS: no cost, no outcomes)</span>}</td>
+                <td data-label="Sent">sent {b.sent}, delivered {b.delivered}</td>
+                <td data-label="Bounced">{kOf(b.bounced, b.sent)}</td>
+                <td data-label="Replied">{kOf(b.replied, b.delivered)}</td>
+                <td data-label="Positive">{kOf(b.positive, b.delivered)}</td>
+                <td data-label="Booked">{kOf(b.booked, b.delivered)}</td>
+                <td data-label="Allocated spend">{sp(b.spend)}</td>
+                <td data-label="Cost per verified owner">{sp(perUnit(b.spend, b.owners))}</td>
+                <td data-label="Cost per reply">{sp(perUnit(b.spend, b.replied))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {mLoaded && !mErr && bRows.length === 0 && <p className="muted">No batch numbers yet: leads get one when select picks them.</p>}
+        <p className="muted">
+          Allocated spend is a living number: it moves while enrichment and drafting continue. Unpriced credits are shown as credits, not dollars (set prices on the Settings page).
+        </p>
+
+        <h3>Pipeline by batch</h3>
+        <p className="muted">
+          One row per outreach batch of 100 (Batch 03 and later; earlier batches are not in the OS). The small percentage is the share of the column named in the header hint:
+          sent is of drafted, bounced and replied are of sent, positive is of replied.
+        </p>
+        <table className="table table-cards">
+          <thead>
+            <tr>
+              <th>Batch</th>
+              {COLS.map((c) => (
+                <th key={c.key} title={[c.hint, c.of && `share of ${COLS.find((x) => x.key === c.of)!.label.toLowerCase()}`].filter(Boolean).join("; ") || undefined}>{c.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {d.batches.map((b) => (
+              <tr key={b.batch_no}>
+                <td data-label="Batch">{batchLabel(b.batch_no)}</td>
+                <FunnelCells f={b.f} />
+              </tr>
+            ))}
+            <tr title="Leads with no batch number that are cleaned or further on, plus any sent or replied lead that was never numbered">
+              <td data-label="Batch">In the pipeline, not yet in a batch</td>
+              <FunnelCells f={d.pipeline} />
+            </tr>
+            <tr>
+              <td data-label="Batch"><strong>All</strong></td>
+              <FunnelCells f={d.all} />
+            </tr>
+          </tbody>
+        </table>
+        {otherText && <p className="muted">Not in the table, not in play: {otherText} (scraped, rejected by the cleaning rules, no verified owner, or suppressed).</p>}
+        {loaded && !err && d.batches.length === 0 && <p className="muted">No batch numbers yet: leads get one when select picks them.</p>}
+
+        <h3>Spend by provider, {rangeOk ? `${from} to ${to}` : "no valid range"} (the History range)</h3>
+        <table className="table table-cards">
+          <thead>
+            <tr><th>Provider</th><th>Recorded dollars</th><th>Credits or units</th><th>Priced dollars</th></tr>
+          </thead>
+          <tbody>
+            {providers.map(([prov, v]) => (
+              <tr key={prov}>
+                <td data-label="Provider">{providerLabel(prov)}</td><td data-label="Recorded dollars">{money(v.usd)}</td>
+                <td data-label="Credits or units">{Math.round(v.units * 100) / 100}</td><td data-label="Priced dollars">{money(pricedUsd({ [prov]: v }, prices))}</td>
+              </tr>
+            ))}
+            {providers.length > 0 && (
+              <tr>
+                <td data-label="Provider"><strong>All providers</strong></td><td data-label="Recorded dollars">{money(providers.reduce((a, [, v]) => a + v.usd, 0))}</td>
+                <td data-label="Credits or units"></td><td data-label="Priced dollars">{money(pricedUsd(inRange, prices))}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        {mLoaded && !mErr && rangeOk && providers.length === 0 && <p className="muted">No spend recorded in this range.</p>}
+
+        <h3>Where all spend went</h3>
+        <table className="table table-cards">
+          <thead><tr><th>Bucket</th><th>Spend</th></tr></thead>
+          <tbody>
+            {buckets.map(([label, s]) => <tr key={label}><td data-label="Bucket">{label}</td><td data-label="Spend">{sp(s)}</td></tr>)}
+            <tr><td data-label="Bucket"><strong>Sum of the four buckets</strong></td><td data-label="Spend">{sp(bucketSum)}</td></tr>
+            <tr><td data-label="Bucket"><strong>Total spend</strong></td><td data-label="Spend">{sp(spendFrom(data.costs))}</td></tr>
+          </tbody>
+        </table>
+        <p className="muted">The sum of the four buckets equals total spend. Groq is tokens and never becomes money.</p>
+
+        {hist && (
+          <>
+            <h3>History, {from} to {to}</h3>
+            <table className="table table-cards">
+              <thead>
+                <tr>
+                  <th>Period start</th>
+                  {H_LABELS.map((l) => <th key={l}>{l}</th>)}
+                  <th>Spend</th>
+                  <th title="period spend divided by that period's verified owners; enrichment can finish later">Cost per verified owner (approximate)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {hist.rows.map((r) => <tr key={r.start}><td data-label="Period start">{r.start}</td>{hCells(r)}</tr>)}
+                <tr><td data-label="Period start"><strong>This range</strong></td>{hCells(total(hist.rows))}</tr>
+                <tr className="muted"><td data-label="Period start">Previous range, {hist.prev.from} to {hist.prev.to}</td>{hCells(total(hist.prevRows))}</tr>
+              </tbody>
+            </table>
+            <p className="muted">
+              Counts and money only; rates live in the batch tables above. Scraped and verified owners by lead creation date, sends by sent time, bounces and replies by outcome time, booked by booking time.
+            </p>
+          </>
+        )}
+
+        <h3>Scrape runs</h3>
         <p className="muted">One row per scrape run with at least one place scraped. The small percentage is the share of the previous column. Hunter is shown in credits until a plan is priced.</p>
-        <table>
+        <table className="table table-cards">
           <thead>
             <tr>
               <th>Run</th>
@@ -350,20 +452,21 @@ export default function Metrics() {
           <tbody>
             {runs.map((r) => (
               <tr key={r.batch_id}>
-                <td>{r.name}</td>
+                <td data-label="Run">{r.name}</td>
                 <Cells row={counts(r)} />
               </tr>
             ))}
             {runs.length > 1 && (
               <tr>
-                <td><strong>All scrape runs</strong></td>
+                <td data-label="Run"><strong>All scrape runs</strong></td>
                 <Cells row={all} />
               </tr>
             )}
           </tbody>
         </table>
+
         <h3>Scrape-run cost</h3>
-        <table>
+        <table className="table table-cards">
           <thead>
             <tr>
               <th>Run</th><th>Apify</th><th>Apify per lead</th><th>Apify per verified email</th>
@@ -373,21 +476,21 @@ export default function Metrics() {
           <tbody>
             {runs.map((r) => (
               <tr key={r.batch_id}>
-                <td>{r.name}</td>
-                <td>{money(r.apify_usd)}</td>
-                <td>{money(r.apify_usd_per_lead)}</td>
-                <td>{money(r.apify_usd_per_verified_email)}</td>
-                <td>{r.hunter_credits}</td>
-                <td>{num(r.hunter_credits_per_verified_email)}</td>
-                <td>{r.serper_queries}</td>
+                <td data-label="Run">{r.name}</td>
+                <td data-label="Apify">{money(r.apify_usd)}</td>
+                <td data-label="Apify per lead">{money(r.apify_usd_per_lead)}</td>
+                <td data-label="Apify per verified email">{money(r.apify_usd_per_verified_email)}</td>
+                <td data-label="Hunter credits">{r.hunter_credits}</td>
+                <td data-label="Hunter credits per verified email">{num(r.hunter_credits_per_verified_email)}</td>
+                <td data-label="Search queries">{r.serper_queries}</td>
               </tr>
             ))}
           </tbody>
         </table>
         {loaded && runs.length === 0 && !err && <p className="muted">No scrape runs yet: <code>uv run python -m gtm.cli scrape --city … --state …</code></p>}
 
-        <h3>Spend recorded against leads only (previous cost table)</h3>
-        <table>
+        <h3>Spend recorded against leads only</h3>
+        <table className="table table-cards">
           <thead>
             <tr>
               <th>Batch</th><th>Apify</th><th>Gemini</th><th>Hunter credits</th><th>Prospeo credits</th><th>Serper queries</th>
@@ -398,9 +501,10 @@ export default function Metrics() {
           <tbody>
             {[...cost.rows, ...(cost.rows.length > 1 ? [cost.all] : [])].map((r) => (
               <tr key={r.batch_no ?? "all"}>
-                <td>{r.batch_no == null ? <strong>All batches</strong> : batchLabel(r.batch_no)}</td>
-                <td>{money(r.apify_usd)}</td><td>{money(r.gemini_usd)}</td><td>{r.hunter_credits}</td><td>{r.prospeo_credits}</td><td>{r.serper_queries}</td>
-                <td>{money(r.perEnriched)}</td><td>{money(r.perReply)}</td>
+                <td data-label="Batch">{r.batch_no == null ? <strong>All batches</strong> : batchLabel(r.batch_no)}</td>
+                <td data-label="Apify">{money(r.apify_usd)}</td><td data-label="Gemini">{money(r.gemini_usd)}</td><td data-label="Hunter credits">{r.hunter_credits}</td>
+                <td data-label="Prospeo credits">{r.prospeo_credits}</td><td data-label="Serper queries">{r.serper_queries}</td>
+                <td data-label="Per enriched lead">{money(r.perEnriched)}</td><td data-label="Per reply">{money(r.perReply)}</td>
               </tr>
             ))}
           </tbody>
@@ -409,7 +513,7 @@ export default function Metrics() {
           Spend recorded against the leads of each batch (enrich, signals, drafts). Dollars are Apify and Gemini; Hunter, Prospeo and Serper are logged in credits or queries and are not priced, so they are not in the per-lead and per-reply figures.
           Scrape-time Apify is logged per scrape run, and spend on leads that never reached a batch has no batch: neither is here (scrape runs are above).
         </p>
-      </details>
+      </Section>
     </>
   );
 }

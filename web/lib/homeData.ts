@@ -1,7 +1,8 @@
 import { supabase } from "./supabase";
 import { fetchAll } from "./fetchAll";
-import { BATCH_SIZE, batchBase, loadOutreachBatches } from "./batches";
+import { BATCH_SIZE, batchBase, loadOutreachBatches, type OutreachBatch } from "./batches";
 import { dayRange, type HomeCounts } from "./home";
+import { countStatuses } from "./homeCharts";
 import { dropTestRuns, isOwner, isTestLead, spendFrom, type CostDay, type RunRow, type Spend } from "./metrics";
 import { replyBucket } from "./replies";
 import { settingDefaults } from "./settings";
@@ -9,11 +10,14 @@ import { settingDefaults } from "./settings";
 export type HomeData = {
   yesterday: { scraped: number; owners: number; numbered: number; touch1: number; followups: number };
   counts: HomeCounts; monthSpend: Spend; geminiSince: number; autopilot: string;
+  // For the charts: leads per status now, the open batch row, and sent_at of every email sent in the last 14 local days (today included).
+  statusCounts: Record<string, number>; openBatch: OutreachBatch | null; sentAt: string[];
 };
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 type Lead = { place_id: string };
 type Joined = { touch_no: number; leads: Lead }; // the embedded lead of a touch is one row, not a list
+type Sent = Joined & { sent_at: string };
 const KEYS = ["sending_on", "batch_base", "credit_balance_as_of", "autopilot_state"];
 
 /**
@@ -29,17 +33,19 @@ export async function loadHome(now: Date, includeTest = false): Promise<HomeData
   const keep = (placeId: string) => includeTest || !isTestLead(placeId);
   const sendingOn = set.sending_on === true;
   const { from, to } = dayRange(now, 1);
+  const since14 = dayRange(now, 13).from, until14 = dayRange(now, 0).to;
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
   const asOf = String(set.credit_balance_as_of).slice(0, 10);
   const since = asOf < monthStart ? asOf : monthStart;
   const touches = (statuses: string[]) => fetchAll<Joined>((a, b) =>
     supabase.from("touches").select("touch_no,leads!inner(place_id)").in("status", statuses).order("id").range(a, b) as unknown as Page<Joined>);
 
-  const [yLeads, ySent, selected, drafted, queued, replied, mb, batches, costs, runs] = await Promise.all([
+  const [yLeads, recentSent, allLeads, selected, drafted, queued, replied, mb, batches, costs, runs] = await Promise.all([
     fetchAll<Lead & { owner_email: string | null; email_verified: boolean | null; batch_no: number | null }>((a, b) =>
       supabase.from("leads").select("place_id,owner_email,email_verified,batch_no").gte("created_at", from).lt("created_at", to).order("id").range(a, b)),
-    fetchAll<Joined>((a, b) =>
-      supabase.from("touches").select("touch_no,leads!inner(place_id)").eq("status", "sent").gte("sent_at", from).lt("sent_at", to).order("id").range(a, b) as unknown as Page<Joined>),
+    fetchAll<Sent>((a, b) =>
+      supabase.from("touches").select("touch_no,sent_at,leads!inner(place_id)").eq("status", "sent").gte("sent_at", since14).lt("sent_at", until14).order("id").range(a, b) as unknown as Page<Sent>),
+    fetchAll<Lead & { status: string }>((a, b) => supabase.from("leads").select("place_id,status").order("id").range(a, b)),
     fetchAll<Lead>((c, d) => supabase.from("leads").select("place_id").eq("status", "selected").eq("approved", false).order("id").range(c, d)),
     touches(["drafted"]),
     sendingOn ? Promise.resolve([] as Joined[]) : touches(["approved", "scheduled"]),
@@ -52,7 +58,9 @@ export async function loadHome(now: Date, includeTest = false): Promise<HomeData
   ]);
   if (mb.error) throw new Error(mb.error.message);
 
-  const sent = ySent.filter((t) => keep(t.leads.place_id));
+  const sentAll = recentSent.filter((t) => keep(t.leads.place_id));
+  const [yFrom, yTo] = [Date.parse(from), Date.parse(to)];
+  const sent = sentAll.filter((t) => Date.parse(t.sent_at) >= yFrom && Date.parse(t.sent_at) < yTo); // yesterday only: the rows the old one-day query returned
   const ls = yLeads.filter((l) => keep(l.place_id));
   const last = new Map<string, (typeof replied)[number]>(); // each replied lead's last sent touch decides its bucket
   for (const t of replied) if (keep(t.leads.place_id) && t.touch_no > (last.get(t.lead_id)?.touch_no ?? 0)) last.set(t.lead_id, t);
@@ -76,5 +84,8 @@ export async function loadHome(now: Date, includeTest = false): Promise<HomeData
     monthSpend: spendFrom(cd.filter((c) => c.day >= monthStart)),
     geminiSince: cd.filter((c) => c.provider === "gemini" && c.day >= asOf).reduce((s, c) => s + c.usd, 0),
     autopilot: String(set.autopilot_state ?? "off"),
+    statusCounts: countStatuses(allLeads.filter((l) => keep(l.place_id))),
+    openBatch: open ?? null,
+    sentAt: sentAll.map((t) => t.sent_at),
   };
 }

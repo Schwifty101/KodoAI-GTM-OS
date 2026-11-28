@@ -1,0 +1,3 @@
+/* Four stat cards in one row on wide screens, two on medium, one on narrow (the shared .grid minimum is wide enough to wrap four cards as 3 + 1). */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: calc(2.5 * var(--u)); margin-bottom: calc(2.5 * var(--u)); }
+.stats > * { margin-bottom: 0; }
