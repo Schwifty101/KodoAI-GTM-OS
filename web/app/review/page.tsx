@@ -5,68 +5,81 @@ import { supabase } from "@/lib/supabase";
 import { useRequireSession } from "@/lib/useRequireSession";
 import { LEAD_COLUMNS, type Lead } from "@/lib/types";
 import { approveLeads, rejectLeads, unapproveLeads } from "@/lib/actions";
-import { Evidence } from "@/components/Evidence";
+import { approveAllConfirm, approveAllLabel, batchHeading, groupByBatch, plural, reviewHeading, reviewSummary, skipConfirm } from "@/lib/leadFilters";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Section } from "@/components/ui/Section";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ReviewCard } from "@/components/leads/ReviewCard";
+import css from "@/components/leads/leads.module.css";
 
 export default function Review() {
   const ready = useRequireSession();
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [open, setOpen] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from("leads").select(LEAD_COLUMNS).eq("status", "selected").order("signal_led", { ascending: false }).order("created_at");
-    if (error) setErr(error.message); else { setErr(""); setLeads((data ?? []) as unknown as Lead[]); }
+    if (error) setErr(error.message); else { setErr(""); setLeads((data ?? []) as unknown as Lead[]); setLoaded(true); }
   }, []);
   useEffect(() => { if (ready) load(); }, [ready, load]);
   if (!ready) return null;
 
-  const waiting = leads.filter((l) => !l.approved);
-  const approved = leads.filter((l) => l.approved);
-  const ids = [...picked];
-  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const groups = groupByBatch(leads);
+  const waiting = groups.reduce((n, g) => n + g.waiting.length, 0);
+  const approved = groups.reduce((n, g) => n + g.approved.length, 0);
 
-  async function run(label: string, fn: (ids: string[]) => Promise<void>, target: string[]) {
-    setMsg(""); setErr("");
-    try { await fn(target); setMsg(`${label}: ${target.length}`); setPicked(new Set()); await load(); }
+  /** Run one write for these leads, then reload. The same three actions as before; busy blocks a second click while one is in flight. */
+  async function run(label: string, fn: (ids: string[]) => Promise<void>, target: Lead[]) {
+    if (busy) return;
+    setBusy(true); setMsg(""); setErr("");
+    try { await fn(target.map((l) => l.id)); setMsg(`${label} ${plural(target.length, "lead")}.`); await load(); }
     catch (e) { setErr((e as Error).message); }
+    finally { setBusy(false); }
   }
-
-  const row = (l: Lead) => (
-    <div className="card" key={l.id}>
-      <div className="bar" style={{ marginBottom: 6 }}>
-        <input type="checkbox" checked={picked.has(l.id)} onChange={() => toggle(l.id)} />
-        <strong>{l.name}</strong>
-        <span className="muted">{[l.city, l.state].filter(Boolean).join(", ")}</span>
-        <span className={`pill ${l.signal_led ? "ok" : ""}`}>{l.signal_led ? "signal-led" : "relevance-led"}</span>
-        <span className="pill">{l.vector}</span>
-        <button onClick={() => setOpen(open === l.id ? null : l.id)}>{open === l.id ? "Hide evidence" : "Evidence"}</button>
-        {l.approved
-          ? <button onClick={() => run("Unapproved", unapproveLeads, [l.id])}>Unapprove</button>
-          : <><button className="primary" onClick={() => run("Approved", approveLeads, [l.id])}>Approve</button>
-              <button className="danger" onClick={() => run("Rejected", rejectLeads, [l.id])}>Reject</button></>}
-      </div>
-      <div>{l.select_reason}</div>
-      <div className="muted">{l.owner_name}, {l.owner_title} · {l.owner_email} <span>({l.email_source})</span></div>
-      {open === l.id && <div className="detail"><Evidence lead={l} /></div>}
-    </div>
+  const approveAll = (batchNo: number | null, group: Lead[]) => { if (window.confirm(approveAllConfirm(group.length, batchNo))) run("Approved", approveLeads, group); };
+  const skip = (l: Lead) => { if (window.confirm(skipConfirm(l.name))) run("Skipped", rejectLeads, [l]); };
+  const card = (l: Lead) => (
+    <ReviewCard key={l.id} lead={l} busy={busy} onApprove={() => run("Approved", approveLeads, [l])} onSkip={() => skip(l)} onUnapprove={() => run("Unapproved", unapproveLeads, [l])} />
   );
 
   return (
     <>
-      <h1>Review <span className="muted">({waiting.length} waiting, {approved.length} approved)</span></h1>
-      <p className="muted">Selected leads, with the reason and the evidence behind it. Approved leads are drafted by <code>gtm draft</code>.</p>
-      <div className="bar">
-        <button className="primary" disabled={!ids.length} onClick={() => run("Approved", approveLeads, ids)}>Approve selected ({ids.length})</button>
-        <button className="danger" disabled={!ids.length} onClick={() => run("Rejected", rejectLeads, ids)}>Reject selected ({ids.length})</button>
-        <button disabled={!waiting.length} onClick={() => run("Approved", approveLeads, waiting.map((l) => l.id))}>Approve all waiting ({waiting.length})</button>
-      </div>
-      {msg && <p className="msg">{msg}</p>}{err && <p className="err">{err}</p>}
-      <h2>Waiting for review</h2>
-      {waiting.length ? waiting.map(row) : <p className="muted">Nothing waiting.</p>}
-      <h2>Approved, ready to draft</h2>
-      {approved.length ? approved.map(row) : <p className="muted">None yet.</p>}
+      <PageHeader
+        title="Review leads"
+        summary={loaded ? reviewSummary(waiting, approved) : "Loading leads."}
+        next={approved > 0 ? { href: "/drafts", label: "Write drafts for approved leads" } : undefined}
+      />
+      <p className="muted">Approve a lead to let the draft step write its first email. Nothing is sent from this page.</p>
+      <div role="status">{msg && <p className="msg">{msg}</p>}</div>
+      {err && <p className="err" role="alert">{err}</p>}
+
+      {loaded && leads.length === 0 && (
+        <EmptyState text="Nothing to review yet. Leads show up here after the Select step chooses them and numbers them into a batch. Autopilot runs that step when it is on, and you can also run it from Batches." />
+      )}
+
+      {groups.filter((g) => g.waiting.length > 0).map((g) => (
+        <section key={g.batchNo ?? "none"} aria-label={batchHeading(g.batchNo)}>
+          <div className={css.groupHead}>
+            <h2>{reviewHeading(g.batchNo, g.waiting.length)}</h2>
+            <button type="button" className="primary" disabled={busy} onClick={() => approveAll(g.batchNo, g.waiting)}>{approveAllLabel(g.waiting.length, g.batchNo)}</button>
+          </div>
+          {g.waiting.map(card)}
+        </section>
+      ))}
+
+      {approved > 0 && (
+        <Section title="Approved, ready to be drafted" count={approved}>
+          {groups.filter((g) => g.approved.length > 0).map((g) => (
+            <div key={g.batchNo ?? "none"}>
+              <h3>{batchHeading(g.batchNo)}</h3>
+              {g.approved.map(card)}
+            </div>
+          ))}
+        </Section>
+      )}
     </>
   );
 }
