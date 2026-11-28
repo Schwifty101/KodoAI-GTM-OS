@@ -1,0 +1,21 @@
+/* Batches page pieces. Colours, spacing and type come from the global tokens (globals.css); this file only lays things out. */
+
+.line { font-size: 1.125rem; font-weight: 700; }
+
+.more { margin-top: calc(2 * var(--u)); }
+.more > summary { font-weight: 700; display: flex; align-items: center; gap: 12px; list-style: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::before { content: ""; flex: none; width: 0.55em; height: 0.55em; border-right: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(-45deg); }
+.more[open] > summary::before { transform: rotate(45deg); }
+.more ul { margin: var(--u) 0; padding-left: calc(3 * var(--u)); }
+
+.limit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: calc(2 * var(--u)); margin-bottom: calc(2 * var(--u)); }
+.limit :global(.field) { margin-bottom: 0; }
+
+.steps { list-style: none; margin: calc(2 * var(--u)) 0 0; padding: 0; display: grid; gap: calc(1.5 * var(--u)); }
+.steps > li { max-width: none; }
+.step { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u) calc(1.5 * var(--u)); }
+.wide { display: block; }
+.wide :global(.card) { margin-bottom: 0; }
+
+.toggle { margin-top: calc(2 * var(--u)); }
