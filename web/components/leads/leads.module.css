@@ -1,0 +1,39 @@
+/* Styles for the Leads and Review pages. Colours, spacing and type come from the tokens in app/globals.css; nothing here sets a colour by itself. */
+
+/* Filter bar */
+.filters { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: calc(2.5 * var(--u)); margin-bottom: calc(2.5 * var(--u)); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: calc(2 * var(--u)); align-items: start; margin-bottom: calc(2 * var(--u)); }
+.fields > :global(.field) { margin-bottom: 0; }
+.chips { border: 0; padding: 0; margin: 0 0 calc(2 * var(--u)); min-width: 0; }
+.chips legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
+.chipRow { display: flex; flex-wrap: wrap; gap: var(--u); }
+.chip { border-radius: 99px; font-weight: 400; }
+.chip[aria-pressed="true"] { font-weight: 700; background: var(--soft); border-color: var(--accent); }
+.chip[aria-pressed="true"]::before { content: ""; display: inline-block; width: 0.45em; height: 0.8em; margin-right: 0.6em; border-right: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); }
+.filterFoot { display: flex; flex-wrap: wrap; gap: calc(1.5 * var(--u)); align-items: center; }
+.more { margin: calc(2 * var(--u)) 0 0; }
+.hint { color: var(--muted); margin: 0 0 calc(2 * var(--u)); }
+
+/* Lead table: the business name is a real button so the row can be reached by keyboard */
+.nameBtn { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--accent); font-weight: 700; text-align: left; }
+.nameBtn:hover { background: transparent; }
+.small { display: block; color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
+.nowrap { white-space: nowrap; }
+
+/* Drawer facts: name above value, so nothing needs a side-by-side column */
+.facts { margin: 0 0 calc(2 * var(--u)); }
+.facts dt { font-weight: 700; margin-top: calc(1.5 * var(--u)); }
+.facts dt:first-child { margin-top: 0; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Review */
+.groupHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(1.5 * var(--u)); margin: calc(4 * var(--u)) 0 calc(2 * var(--u)); }
+.groupHead h2 { margin: 0; }
+.review h3 { margin: 0 0 4px; }
+.review .facts { margin-bottom: calc(1.5 * var(--u)); }
+.why { margin-bottom: var(--u); }
+.source { margin-bottom: calc(1.5 * var(--u)); }
+.evidenceBox { margin-bottom: calc(2 * var(--u)); }
+.evidenceBox > summary { font-weight: 700; display: list-item; }
+.actions { display: flex; flex-wrap: wrap; gap: calc(1.5 * var(--u)); align-items: center; }
+.big { min-height: 52px; padding: 0.75rem 1.75rem; font-size: 1.125rem; }
