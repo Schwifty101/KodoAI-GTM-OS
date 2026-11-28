@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { enqueueApply, enqueuePreview } from "@/lib/actions";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { jobStatusKind, jobStatusWord } from "@/lib/jobsView";
 import { alreadyApplied, findPreview, isApplyOf, newestApply, sameArgv, type JobRow } from "@/lib/runnow";
 
 const TERMINAL = ["done", "failed", "cancelled"];
@@ -55,17 +57,17 @@ export function PreviewApply({ kind, argv, label, cost, disabledReason, jobs }: 
 
   return (
     <div className="card">
-      <div>
-        <button disabled={busy} onClick={() => run(() => enqueuePreview(kind, argv), "")}>Preview {label}</button>{" "}
-        <button className="primary" disabled={busy || !canApply} onClick={apply}>Apply {label}{cost ? ` (${cost})` : ""}</button>{" "}
-        {disabledReason ? <span className="muted">{disabledReason}</span> : !canApply && <span className="muted">{applied ? "Already applied: run a new Preview." : "Run Preview first."}</span>}
+      <div className="bar">
+        <button disabled={busy} onClick={() => run(() => enqueuePreview(kind, argv), "")}>Preview {label}</button>
+        <button className="primary" disabled={busy || !canApply} onClick={apply}>Apply {label}{cost ? ` (${cost})` : ""}</button>
       </div>
+      {disabledReason ? <p className="muted">{disabledReason}</p> : !canApply && <p className="muted">{applied ? "Already applied: run a new Preview." : "Run Preview first."}</p>}
       {err && <p className="err">{err}</p>}
       {msg && !err && <p className="msg">{msg}</p>}
-      {shown && <p className="muted">Preview {shown.status}{!TERMINAL.includes(shown.status) && "..."}</p>}
+      {shown && <p>Preview: <StatusBadge kind={jobStatusKind(shown.status)}>{jobStatusWord(shown.status)}</StatusBadge></p>}
       {shown?.status === "done" && out && <pre className="draft">{out}</pre>}
       {(shown?.status === "failed" || shown?.status === "cancelled") && <p className="err">{shown.error ?? `Preview ${shown.status}.`}</p>}
-      {applyJob && <p className={applyJob.status === "failed" ? "err" : "muted"}>Apply {applyJob.status}{!TERMINAL.includes(applyJob.status) && "..."}{applyJob.error ? `: ${applyJob.error}` : ""}</p>}
+      {applyJob && <p className={applyJob.status === "failed" ? "err" : undefined}>Apply: <StatusBadge kind={jobStatusKind(applyJob.status)}>{jobStatusWord(applyJob.status)}</StatusBadge>{applyJob.error ? ` ${applyJob.error}` : ""}</p>}
     </div>
   );
 }

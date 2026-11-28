@@ -1,0 +1,16 @@
+/* Styles for the Settings page pieces (SettingInput, PreviewApply, job sections). Colours and sizes come from the tokens in app/globals.css. */
+
+.key { display: block; margin-top: 2px; }
+.switch { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-height: 44px; }
+.saved { color: var(--accent); font-weight: 700; }
+.readonly { background: var(--soft); border-style: dashed; }
+
+.kind { margin-bottom: calc(2 * var(--u)); }
+.runs { margin-top: calc(3 * var(--u)); }
+.runs h3 { margin-bottom: var(--u); }
+.control { margin-bottom: calc(2 * var(--u)); }
+.note { margin-bottom: calc(1.5 * var(--u)); }
+.advanced { margin-top: calc(2 * var(--u)); }
+.advanced > summary { font-weight: 700; }
+.advanced > .advancedbody { padding-top: var(--u); max-width: 40rem; }
+.smallinput { max-width: 12rem; }
