@@ -1,0 +1,11 @@
+/* Scraping page pieces. Colours, spacing and type come from the global tokens (globals.css); this file only lays things out. */
+
+/* A Fold is the kit's Section look, tighter when stacked in a list */
+.fold:global(.section) { margin-bottom: var(--u); }
+.fold:global(.section) .fold:global(.section) { background: var(--bg); }
+.meta { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--u) calc(2 * var(--u)); font-weight: 400; }
+.mini { display: block; width: 7rem; flex: none; }
+.mini > :global(.progress-fill) { display: block; }
+
+/* four number cards in one row when there is room */
+.stats:global(.grid) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
