@@ -1,99 +1,111 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { fetchAll } from "@/lib/fetchAll";
 import { useRequireSession } from "@/lib/useRequireSession";
-import { LEAD_COLUMNS, STATUSES, VECTORS, type Lead } from "@/lib/types";
-import { Evidence } from "@/components/Evidence";
-import { LeadActivity } from "@/components/LeadActivity";
+import { LEAD_COLUMNS, type Lead } from "@/lib/types";
+import {
+  NO_FILTERS, applyOps, batchOptions, leadOps, leadOrder, leadsSummary, plural, runLabel, runNumbers, runOptions, hasActiveFilters,
+  type LeadFilters, type LeadTab, type Op, type RunRow,
+} from "@/lib/leadFilters";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Tabs } from "@/components/ui/Tabs";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Drawer } from "@/components/ui/Drawer";
+import { LeadFilterBar } from "@/components/leads/LeadFilterBar";
+import { LeadTable } from "@/components/leads/LeadTable";
+import { LeadDetail } from "@/components/leads/LeadDetail";
+import css from "@/components/leads/leads.module.css";
 
-type Batch = { id: string; name: string };
+const LIMIT = 300; // rows the table loads, as before
 
 export default function Leads() {
   const ready = useRequireSession();
+  const [tab, setTab] = useState<LeadTab>("ready");
+  const [f, setF] = useState<LeadFilters>(NO_FILTERS);
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [batches, setBatches] = useState<Batch[]>([]);
-  const [open, setOpen] = useState<string | null>(null);
-  const [f, setF] = useState({ status: "", batch: "", city: "", state: "", vector: "", hasEmail: false, sort: "created_at" });
-  const [err, setErr] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [counts, setCounts] = useState<Record<LeadTab, number | null>>({ ready: null, all: null }); // under the current filters
+  const [totals, setTotals] = useState<Record<LeadTab, number | null>>({ ready: null, all: null }); // no filters, for the sentence at the top
+  const [batchNos, setBatchNos] = useState<number[]>([]);
+  const [unnumbered, setUnnumbered] = useState(0);
+  const [runs, setRuns] = useState<RunRow[]>([]);
   const [rounds, setRounds] = useState<Record<string, number>>({});
+  const [open, setOpen] = useState<Lead | null>(null);
+  const [err, setErr] = useState("");
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
-    let q = supabase.from("leads").select(LEAD_COLUMNS).order(f.sort, { ascending: f.sort === "name", nullsFirst: false }).limit(300);
-    if (f.status) q = q.eq("status", f.status);
-    if (f.batch) q = q.eq("batch_id", f.batch);
-    if (f.city) q = q.ilike("city", `%${f.city}%`);
-    if (f.state) q = q.ilike("state", `%${f.state}%`);
-    if (f.vector) q = q.eq("vector", f.vector);
-    if (f.hasEmail) q = q.not("owner_email", "is", null);
-    const { data, error } = await q;
-    if (error) setErr(error.message); else { setErr(""); setLeads((data ?? []) as unknown as Lead[]); }
-  }, [f]);
-
+    const mine = ++latest.current;
+    const order = leadOrder(f);
+    const other: LeadTab = tab === "ready" ? "all" : "ready";
+    const [rows, otherCount] = await Promise.all([
+      applyOps(supabase.from("leads").select(LEAD_COLUMNS, { count: "exact" }), leadOps(f, tab)).order(order.col, { ascending: order.ascending, nullsFirst: false }).limit(LIMIT),
+      applyOps(supabase.from("leads").select("id", { count: "exact", head: true }), leadOps(f, other)),
+    ]);
+    if (mine !== latest.current) return; // a newer filter change already started
+    if (rows.error) { setErr(rows.error.message); return; }
+    setErr(otherCount.error?.message ?? "");
+    setLeads((rows.data ?? []) as unknown as Lead[]);
+    setCounts({ [tab]: rows.count, [other]: otherCount.count } as Record<LeadTab, number | null>);
+    setLoaded(true);
+  }, [f, tab]);
   useEffect(() => { if (ready) load(); }, [ready, load]);
+
+  // Read-only lookups for the filter lists and the sentence at the top; they load once.
   useEffect(() => {
-    if (ready) supabase.from("batches").select("id,name").order("created_at", { ascending: false }).then(({ data }) => setBatches(data ?? []));
+    if (!ready) return;
+    const total = (ops: Op[]) => applyOps(supabase.from("leads").select("id", { count: "exact", head: true }), ops).then((r) => r.count);
+    Promise.all([total(leadOps(NO_FILTERS, "ready")), total([])]).then(([r, a]) => setTotals({ ready: r, all: a }));
+    total([{ op: "isnull", col: "batch_no" }]).then((n) => setUnnumbered(n ?? 0));
+    fetchAll<{ batch_no: number }>((a, b) => supabase.from("leads").select("batch_no").not("batch_no", "is", null).order("batch_no").order("id").range(a, b))
+      .then((r) => setBatchNos(r.map((x) => x.batch_no)), (e) => setErr((e as Error).message));
+    supabase.from("batch_metrics").select("batch_id,name,city,state,created_at,scraped").then(({ data }) => setRuns((data ?? []) as RunRow[]));
+    // round > 1 only; leads.round is added by migration 0018, so until it is applied this read errors and no round shows (LEAD_COLUMNS must stay without it)
+    supabase.from("leads").select("id,round").gt("round", 1).limit(1000).then(({ data, error }) => setRounds(error ? {} : Object.fromEntries((data ?? []).map((r) => [r.id, r.round]))));
   }, [ready]);
 
-  useEffect(() => { // round > 1 only; leads.round is added by migration 0018, so until it is applied this read errors and no label shows (LEAD_COLUMNS above must stay without it)
-    if (ready) supabase.from("leads").select("id,round").gt("round", 1).limit(1000).then(({ data, error }) => setRounds(error ? {} : Object.fromEntries((data ?? []).map((r) => [r.id, r.round]))));
-  }, [ready]);
+  const batchChoices = useMemo(() => batchOptions(batchNos, unnumbered), [batchNos, unnumbered]);
+  const runChoices = useMemo(() => runOptions(runs), [runs]);
+  const numbers = useMemo(() => runNumbers(runs), [runs]);
+  const runName = (l: Lead) => { const r = runs.find((x) => x.batch_id === l.batch_id); return r ? runLabel(r, numbers.get(r.batch_id)!) : l.batches?.name ?? "n/a"; };
 
   if (!ready) return null;
-  const set = (k: keyof typeof f, v: string | boolean) => setF({ ...f, [k]: v });
+  const change = (patch: Partial<LeadFilters>) => setF((p) => ({ ...p, ...patch }));
+  const clear = () => setF((p) => ({ ...NO_FILTERS, sort: p.sort }));
+  const filtered = hasActiveFilters(f);
+  const count = counts[tab];
+
+  const empty = filtered
+    ? <EmptyState text={tab === "ready" ? "No ready leads match these filters." : "No leads match these filters."} action={<button type="button" onClick={clear}>Clear all filters</button>} />
+    : tab === "ready"
+      ? <EmptyState text="No leads are ready to draft yet. A lead gets here once its owner and a verified email are found. Autopilot does this on its own when it is on, and you can run the steps from Batches." action={<Link className="btn" href="/batches">Open Batches</Link>} />
+      : <EmptyState text="There are no leads yet. Leads appear after a scrape finds businesses." action={<Link className="btn" href="/scrape">Open Scraping</Link>} />;
 
   return (
     <>
-      <h1>Leads <span className="muted">({leads.length}{leads.length === 300 ? "+" : ""})</span></h1>
-      <div className="bar">
-        <select value={f.status} onChange={(e) => set("status", e.target.value)}>
-          <option value="">any status</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}
-        </select>
-        <select value={f.batch} onChange={(e) => set("batch", e.target.value)}>
-          <option value="">any batch</option>{batches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
-        <select value={f.vector} onChange={(e) => set("vector", e.target.value)}>
-          <option value="">any vector</option>{VECTORS.map((v) => <option key={v}>{v}</option>)}
-        </select>
-        <input placeholder="city" value={f.city} onChange={(e) => set("city", e.target.value)} />
-        <input placeholder="state" value={f.state} onChange={(e) => set("state", e.target.value)} />
-        <label><input type="checkbox" checked={f.hasEmail} onChange={(e) => set("hasEmail", e.target.checked)} /> has email</label>
-        <select value={f.sort} onChange={(e) => set("sort", e.target.value)}>
-          <option value="created_at">newest first</option><option value="name">name A-Z</option><option value="review_count">most reviews</option>
-        </select>
-      </div>
-      {err && <p className="err">{err}</p>}
-      <table>
-        <thead><tr><th>Business</th><th>Where</th><th>Status</th><th>Buyer</th><th>Vector</th><th>Lane</th><th>Batch</th></tr></thead>
-        <tbody>
-          {leads.map((l) => (
-            <Fragment key={l.id}>
-              <tr className="row" onClick={() => setOpen(open === l.id ? null : l.id)}>
-                <td>{l.name}<div className="muted">{l.domain}</div></td>
-                <td>{[l.city, l.state].filter(Boolean).join(", ")}</td>
-                <td><span className={`pill ${l.status === "selected" || l.status === "sent" ? "ok" : l.status === "rejected" || l.status === "bounced" ? "bad" : ""}`}>{l.status}</span>{rounds[l.id] > 1 && <span className="muted"> round {rounds[l.id]}</span>}{l.status === "signalled" && l.reject_reason && <div className="muted">not selected: {l.reject_reason}</div>}</td>
-                <td>{l.owner_name ?? <span className="muted">none</span>}<div className="muted">{l.owner_title}</div></td>
-                <td>{l.vector ?? ""}</td>
-                <td>{l.vector ? (l.signal_led ? "signal-led" : "relevance-led") : ""}</td>
-                <td className="muted">{l.batches?.name}</td>
-              </tr>
-              {open === l.id && (
-                <tr><td colSpan={7}>
-                  <div className="detail">
-                    <p><strong>{l.name}</strong> {l.website && <a href={l.website} target="_blank" rel="noreferrer">{l.website}</a>} {l.rating != null && <span className="muted">· {l.rating} stars, {l.review_count} reviews</span>}</p>
-                    {l.owner_email && <p>Buyer: {l.owner_name}, {l.owner_title} · <span className="muted">{l.owner_email} via {l.email_source}</span></p>}
-                    {l.select_reason && <p><strong>Why selected:</strong> {l.select_reason}</p>}
-                    {l.reject_reason && <p className="muted">Reason not selected: {l.reject_reason}</p>}
-                    <Evidence lead={l} />
-                    <LeadActivity leadId={l.id} />
-                  </div>
-                </td></tr>
-              )}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
-      {leads.length === 0 && !err && <p className="muted">No leads match.</p>}
+      <PageHeader title="Leads" summary={leadsSummary({ ready: totals.ready, all: totals.all })} />
+      {err && <p className="err" role="alert">{err}</p>}
+      <Tabs
+        label="Lead lists" value={tab} onChange={(id) => setTab(id as LeadTab)}
+        tabs={[{ id: "ready", label: "Ready to draft", count: counts.ready ?? undefined }, { id: "all", label: "All leads", count: counts.all ?? undefined }]}
+      >
+        <LeadFilterBar tab={tab} f={f} onChange={change} onClear={clear} batchChoices={batchChoices} runChoices={runChoices} />
+        {!loaded ? <p className="muted">Loading leads.</p> : leads.length === 0 ? empty : (
+          <>
+            <p className={css.hint}>
+              {count != null && count > leads.length ? `Showing the first ${plural(leads.length, "lead")} of ${count.toLocaleString("en-US")}. Use the filters to narrow the list. ` : ""}
+              Select a business to see its contact details, why it was chosen, and its activity.
+            </p>
+            <LeadTable leads={leads} rounds={rounds} onOpen={setOpen} />
+          </>
+        )}
+      </Tabs>
+      <Drawer open={open != null} onClose={() => setOpen(null)} title={open?.name ?? "Lead"}>
+        {open && <LeadDetail lead={open} round={rounds[open.id] ?? 1} runName={runName(open)} />}
+      </Drawer>
     </>
   );
 }
