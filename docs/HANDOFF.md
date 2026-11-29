@@ -1,33 +1,26 @@
-# HANDOFF: KodoAI GTM OS (updated 2026-11-23)
+# HANDOFF: KodoAI GTM OS (updated 2026-11-29)
 
 Read section 0, then `CLAUDE.md`. Section 0 is the current state and is enough to continue. Sections 1-11 are reference (written 2026-11-11, patched 2026-11-14). Anything not checked is marked **unverified**.
 
-## 0. Where things stand (2026-11-23)
+## 0. Where things stand (2026-11-29)
 
-### (a) Status
+### (a) Status (2026-11-29; this block wins over the dated notes below)
 
 | Area | Status |
 |---|---|
-| Plan 1 foundation (settings, budget caps, jobs queue, worker, Settings page, reply classifier) | BUILT, merged |
-| Plan 2 cloud runner (GCP VM worker, Secret Manager, heartbeat lease) | BUILT, merged |
-| Plan 3a scrape and batches backend (coverage walk, batches of 100, time zones, fetch fallback) | BUILT, merged |
-| Plan 3b `/scrape` and `/batches` pages, `--named-only` retry, `batch_no_spend` view | BUILT, merged (PR #6). Browser run caught 4 bugs, fixed (`8f167b3`) |
-| Plan 4 drafts in the database, sample-first review, send scheduler, Pending follow-ups, send via Gmail API | BUILT and merged (PR #11; 727 tests pass). ACCEPTED LIVE 2026-11-15 on the VM (deployed, queue idle), recipient only the owner's own Gmail: draft jobs, approve in the browser, Start sending and Pause in the browser, the VM send thread sent Touch 1/2/3 (one Gmail thread), a bounce and a model-classified reply were read and acted on by the VM, memory peaked at 118 MB cgroup / 124 MB RSS with at least 560 MB free (enrich of 3 real leads and signals of 1 included, 5 s sampling). The first real Houston send is ON HOLD by the owner until the whole flow is signed off. Sending rules, ramp, pause and the rehearsal switch: see CLAUDE.md, Sending. Design: `docs/superpowers/specs/2026-11-14-plan4-drafts-and-sending-design.md`; plan: `docs/superpowers/plans/2026-11-14-plan4-drafts-and-sending.md` |
-| Plan 5 sheet import, colour write-back, manual queue | BUILT and merged (PR #16, plus follow-ups pushed straight to `main`: `sheet-format`, import of ALL uncoloured rows, `verify-sheet` suppression skip, test fixes, Hunter rule 75). Migration 0015 applied 2026-11-18. The real sheet was cleaned and imported 2026-11-18 (section (h)). NOT done: VM deploy of Plan 5, first colour paint (`sheet-paint`), first Queue-tab write (`sheet-queue`) |
-| Plan 6 metrics, Home, Replies pages | BUILT as code (2026-11-26; spec `docs/superpowers/specs/2026-11-26-plan6-metrics-design.md`, plan `docs/superpowers/plans/2026-11-26-plan6-metrics.md`): Home `/`, Metrics `/metrics` (replaces Dashboard; `/dashboard` redirects), Replies `/replies`, per-lead activity panel in the Leads detail, three optional credit price settings (`price_hunter_usd_per_credit`, `price_prospeo_usd_per_credit`, `price_serper_usd_per_credit`, default 0 = unpriced). Migration `0017` (`touches.outcome_at`, `leads.booked_at`, view `cost_daily`; 0016 is the jobs index) is WRITTEN BUT NOT APPLIED (owner gate): until it is, Home, Metrics, Replies and the Leads panel show "Migration 0017 is not applied yet" instead of data, and the db tests in `tests/test_metrics_events.py` skip. `web/scripts/verify_metrics.mts` is written but unrun; the real browser run (plan Task 10) is still to do. Owner chose OS batches only: the Notion Batch01-03 history rows are not shown. No send has happened (read 2026-11-26: real touches sent 0, touches with an outcome 0, so nothing will show as undated; cost_log 5037 rows, 885 with neither batch nor lead, which land in "no batch or lead") |
-| Email copy and angle strategy | PARKED: `docs/NEXT-email-strategy.md` |
+| Plans 1-5 (settings, budget caps, jobs queue, cloud worker, scrape and batches, drafts and sending, sheet import) | BUILT, merged, deployed on the VM |
+| Plan 6 metrics, Home, Replies | BUILT and live (migration 0017 applied); `/` Home, `/metrics`, `/replies`; Metrics also shows "Earlier batches (before the OS)" from the ledger |
+| Plan 7 `os_status` column and daily paint | BUILT, deployed |
+| Plan 8 UI run-now (Preview/Apply, guard, draft per batch) | BUILT, deployed |
+| Plan 9 recontact policy | BUILT, deployed with `recontact_on` OFF. Migration 0018 applied; backfill applied 2026-11-28: 234 ledger rows (215 no_reply, 11 do_not_contact, 6 bounce, 1 replied, 1 auto_reply); `suppression` untouched (522 rows) |
+| Autopilot, yield-aware walk, Serper key fallback, unique open-job index (migration 0016) | BUILT, deployed. Autopilot is ON but idle at `paused: out of credits` (all 4 Hunter free keys spent; resets next month; set the limit before pressing Resume, default form value is $2, stored $15) |
+| UI redesign (2026-11-28) | BUILT, pushed: design system, display settings, all 11 pages. Spec `docs/superpowers/specs/2026-11-28-ui-usability-design.md` |
+| First real send | NOT DONE. `sending_on` OFF. 75 selected leads await the owner's approval on `/review` (63 Batch 03, 12 Batch 04); 5 drafts approved (template drafts, to be regenerated after the new email rules) |
+| Email copy and angle strategy | UNPARKED 2026-11-29: next piece of work; see `docs/NEXT-email-strategy.md` (owner's read at the bottom) |
 
-Plans: `docs/superpowers/plans/2026-11-12-gtm-os-roadmap.md` (six-plan roadmap), the Plan 4 spec and plan above. Design: `docs/superpowers/specs/2026-11-12-gtm-os-operating-layer-design.md`.
+Plans: `docs/superpowers/plans/` (roadmap `2026-11-12-gtm-os-roadmap.md`; Plans 6-9 and the UI spec are dated 2026-11-24 to 2026-11-28). Design: `docs/superpowers/specs/2026-11-12-gtm-os-operating-layer-design.md`.
 
-### Plan 9 recontact policy (built and tested 2026-11-27; migration 0018 written, NOT applied; everything OFF)
-
-Spec `docs/superpowers/specs/2026-11-26-recontact-policy-design.md` (section 12, the owner's answers, wins), plan `docs/superpowers/plans/2026-11-26-recontact-policy.md`. Built: settings `recontact_on` (off), `recontact_days` 60, `recontact_max_rounds` 3, `recontact_hunter_allowance_credits` 0; the pure policy `gtm/recontact.py`; flag-gated `_blocklists` in `gtm/select.py` (flag off = old behaviour, ledger never read); `gtm/contact_backfill.py`; `gtm/recontact_pass.py`; CLI `recontact` and `backfill-contacts` plus the `recontact` worker kind; the Settings block; `scripts/recontact_parity.py`. `supabase/migrations/0018_contact_history.sql` is in the repo only: the real database has no `contact_history` table and no `leads.round` yet. Task 7 (Gmail cross-check) was SKIPPED by the owner. Rule in CLAUDE.md, Rules; runbook `docs/runbooks/cloud-runner.md`, Recontact.
-
-Owner gates, in order: (1) apply 0018; (2) `backfill-contacts FILE --sheet --confirm`, only after reading the dry-run counts; (3) the parity run; (4) VM deploy with the flag off and the queue idle; (5) set `recontact_on` and the Hunter allowance, and decide the footer (opt-out line, postal address) and the email strategy; (6) `recontact --limit N` Preview, then Apply on a small N, then Review, Draft and Send as usual.
-
-Backfill DRY RUN, 2026-11-27 (counts only, nothing written): 234 ledger rows (218 from Notion, 16 from the sheet); 1 Notion row skipped for no send date; 74 sheet rows skipped because Notion already has them. Outcomes: no_reply 215, do_not_contact 11, bounce 6, replied 1, auto_reply 1. 92 contacts are already past 60 days. First-eligible weeks (Monday dates, clear outcomes): Oct 5: 5, Oct 12: 22, Oct 19: 17, Oct 26: 38, Nov 2: 10, Nov 30: 33, Dec 7: 45, Dec 14: 30, Jan 11 2027: 16 (the 16 sheet rows, placeholder last send 2026-11-18, eligible 2027-01-17).
-
-Parity run 2026-11-27, before 0018 (`scripts/recontact_parity.py`, read-only): flag-off `_blocklists` equals the pre-Plan-9 function on the real rows (522 suppression keys, 0 OS-contacted keys); the ledger table is missing, so a simulated flag on releases 0. Run it again after the backfill: it then prints keys released per suppression reason, contacted keys freed and ledger rows per outcome and first-eligible week.
+Applying a migration: psql through the Tokyo pooler, see the memory note and section (c). Each migration needs the owner's explicit yes.
 
 ### (b) What runs where
 
@@ -42,7 +35,7 @@ Parity run 2026-11-27, before 0018 (`scripts/recontact_parity.py`, read-only): f
 
 | Item | Fact |
 |---|---|
-| Supabase | Project KodoAI-GTM-OS, id `alvxsbnfthvaiquhytig`, Tokyo. Migrations 0001-0015 all applied (0013 Plan 4 draft/send columns, 0014 `mailboxes.allowance_today`/`allowance_date`, 0015 Plan 5 `sheet_rows` table and `leads.owner_linkedin`): 0009 job heartbeat, 0010 `coverage` + `leads.batch_no` + `leads.tz`, 0011 `claim_job(include_test)` (a live worker never claims test-marked jobs), 0012 `batch_no_spend` view |
+| Supabase | Project KodoAI-GTM-OS, id `alvxsbnfthvaiquhytig`, Tokyo. Migrations 0001-0018 all applied (0016 jobs_open_unique, 0017 metrics events, 0018 contact_history; applied with psql via the Tokyo pooler `aws-0-ap-northeast-1.pooler.supabase.com:5432`, user `postgres.alvxsbnfthvaiquhytig`, password `SUPABASE_DB_PASSWORD`; earlier ones were (0013 Plan 4 draft/send columns, 0014 `mailboxes.allowance_today`/`allowance_date`, 0015 Plan 5 `sheet_rows` table and `leads.owner_linkedin`): 0009 job heartbeat, 0010 `coverage` + `leads.batch_no` + `leads.tz`, 0011 `claim_job(include_test)` (a live worker never claims test-marked jobs), 0012 `batch_no_spend` view |
 | Google accounts (owner-confirmed 2026-11-14) | Workspace admin `soban@sobanahmad.dev` (primary domain `sobanahmad.dev`, secondary `kodoai.xyz`, paid plan). Sending mailbox `soban@kodoai.xyz`: owns GCP project `kodoai-gtm-os` (number 343452321933), which holds only the Gmail API Desktop OAuth client (consent screen Internal; the client file and token live in git-ignored `.secrets/`). Personal `sobanahmad2003@gmail.com`: the `gcloud` login and owner of `gen-lang-client-0603350481` (Vertex Gemini and the Google credit). Two projects, two jobs; the OS never logs into `sobanahmad.dev` |
 | GCP | Project `gen-lang-client-0603350481`, full pay-as-you-go account (upgraded before 2027-02-09, nothing is deleted). Budget alert "GTM OS monthly" $20 USD at 50/90/100 percent (warns, does not cap). `allow_paid_gemini` (off by default) is the only Gemini spend guard |
 | GCP APIs enabled | compute, secretmanager, cloudbilling, apikeys, billingbudgets, geocoding-backend (plus pre-existing iap) |
@@ -50,16 +43,18 @@ Parity run 2026-11-27, before 0018 (`scripts/recontact_parity.py`, read-only): f
 | gcloud | 593 installed on the Mac, logged in as the owner account |
 | VM cost | External IPv4 about $3.65/month; VM itself free tier |
 
-### (d) Data and money (snapshot as of 2026-11-14)
+### (d) Data and money (snapshot as of 2026-11-29)
 
 | Item | State |
 |---|---|
-| Coverage | 1285 tiles, 201 metros, 4 done: Manhattan NY (80 places, 71 new leads, 48 cleaned, $0.40) and Houston, Sugar Land, The Woodlands (marked done by hand) |
-| Houston batch `e11d97b6-41a0-4957-8d3d-6b1728f74d90` | 60 scraped, 52 cleaned, 10 enriched earlier, 8 selected with `batch_no` 1 awaiting the owner's approval on `/review`; 31 named but no verified email; 10 no owner found. Nothing drafted or sent. Counts from the owner's session, not re-queried |
-| Walk defaults (tuned, `docs/spikes/tile_tuning.md`) | queries `med spa,aesthetics clinic`, cap 40, escalate at 0.8 |
-| Spend so far | Apify month about $5.8; tile tuning spike $3.13; Serper about 33 credits in tests; Geocoding about 1,300 requests (free tier) |
-| Apify | Free credit ends 2026-11-24; balances about $4.7 and $4.7 on 2026-11-13. Daily cap default $2 (no stored row); a spike needs a temporary raise to 4.5 with the stored row deleted afterwards |
-| Schedule | `walk_schedule_enabled` is OFF by owner decision and stays off until the owner says so. The owner adds Apify credit only when the free credit runs out or when the OS is fully built and ready to start campaigns |
+| Coverage | 1,285 tiles, 201 metros; 48 tiles scraped, 6 failed (retry on `/scrape`); Texas-first yield order is on |
+| Leads | 985 in all: 86 ready to draft (owner found), 75 selected awaiting approval, 5 drafted, about 860 not usable (no owner, not a fit, suppressed) |
+| Batches of 100 | Batch 03: 100 numbered (32 counted from Notion outside the OS, 68 OS), 5 drafted, 0 sent. Batch 04: 12 numbered. Notion Batches 01-03 history is in `contact_history` and on Metrics |
+| Spend | Month to date about $12 (Apify $12.10, Gemini $13.31 all-time recorded); caps restored: Apify $2/day, Serper 700/day, Gemini $5/day |
+| Credits | Hunter free keys all spent (resets next month). Serper key 1 spent, key 2 about 825 credits. Paid Gemini is OFF. Google credit about $285 of $298 left, ends 2027-02-09 |
+| Walk schedule | `walk_schedule_enabled` OFF; autopilot runs the walk when on |
+
+> The notes from here to section (e) are dated history. The status block (a) and the data block (d) above win over them.
 
 ### (h) Plan 5 live state (2026-11-23; counts from the owner's session, NOT re-queried after 2026-11-23 14:31 UTC)
 
@@ -131,9 +126,10 @@ Concise answers; no assumptions; verify before claiming; one question at a time 
 
 ### (i) First steps for the next session, in order
 
-1. Owner signs off the whole flow, then the first small Houston send (8 selected leads) via the Review, Drafts and Send pages (owner approves each step; the real send is ON HOLD by the owner).
-2. Source pilots per `docs/NEXT-source-pilot.md` (Apify is the default provider, Serper the fallback only, owner 2026-11-14); fund Apify when the owner decides.
-3. Plans 5 and 6, plus the follow-ups list below. Plan 5 (sheet import and manual queue) starts from `docs/superpowers/plans/2026-11-17-plan5-outline.md`: brainstorm first, then a design, then the build.
+1. Email strategy and drafting rules (`docs/NEXT-email-strategy.md`): study Rob Snyder's guidance, decide the founder-led Touch 1, update `MedSpa/`, `gtm/data/draft_prompt.md`, `signal_prompt.md`, `gtm/draft.py check_draft` and tests, then regenerate the 5 approved drafts.
+2. Owner approves leads on `/review`, decides the footer (opt-out line, postal address), then starts the first real send himself (ramp 20, +3 a day). Batch 03 follow-ups (Touch 2 and 3) were never sent: plan them.
+3. Hunter reset next month: set the autopilot limit, press Resume.
+4. `recontact_on` stays off until the strategy, footer and a Hunter allowance are decided.
 
 Remaining small follow-up: Alaska/Hawaii UTC-day ramp edge (no AK/HI leads). (The other four small follow-ups, test-batch sweep, reply tests on a fixture mailbox, stamped allowance and the redraft edit guard, are in PR #14.)
 
@@ -398,7 +394,7 @@ Rules: CLAUDE.md Rules. Also:
 |---|---|---|
 | 1 | Re-pull Notion Batch03 in the five-column format and run `import-history` before EACH new batch (done 2026-11-10: 32 rows, nothing new) | Owner supplies lines; assistant runs import |
 | 2 | First real send, ON HOLD by the owner until the whole flow is signed off: small batch via Review, Drafts and Send pages; live-verifies thread and bounce reading on real recipients | Assistant drives; owner approves each paid/send step |
-| 3 | Hunter plan decision (pending). Prospeo free credits renew 2026-11-24 (83 left) | Owner decides |
+| 3 | Hunter free credits reset next month; decide the plan if more volume is needed. Prospeo free credits renew monthly | Owner decides |
 | 4 | Chains: `ovme` added to `chains.txt` (matches by name); check other multi-location groups with the same pattern when they appear | Assistant |
 | 5 | Name > email is the bottleneck (accept_all, score < 75): decide whether to accept `accept_all` with a lower bar or buy more verification credits | Owner decides |
 | 6 | Confirm Workspace plan (paid vs trial) for kodoai.xyz send limits | Owner |
@@ -406,8 +402,8 @@ Rules: CLAUDE.md Rules. Also:
 | 8 | Richer signal sources (Instagram/Facebook posts, Google Business updates, job boards, news; not measured) | Owner decides; assistant measures |
 | 9 | Deferred minors: section 0 (g) | Assistant, when relevant |
 | 10 | Stale docs: bannered 2026-11-12 (`docs/handoffs/*`, `docs/spikes/llm.md`, `docs/spikes/funnel.md`); do not use them as current | Done |
-| 11 | **Parked:** finalise the email drafting instructions and the angle strategy once the Batch03 strategy is settled: see `docs/NEXT-email-strategy.md` | Owner + assistant |
-| 12 | Plans 5-6 not written (Plan 4 is built; roadmap): see section 0 (i) | Owner, then assistant |
+| 11 | **Next:** finalise the email drafting rules and the angle strategy: see `docs/NEXT-email-strategy.md` (unparked 2026-11-29) | Owner + assistant |
+| 12 | Plans 1-9 and the UI redesign are built (section 0 (a)) | Done |
 | Done | Supabase signups disabled (owner, 2026-11-10); `.env.example` updated (Serper, Gemini, Prospeo, Harvest names); CLAUDE.md pass list updated | |
 
 ## 10. Known gotchas and traps
