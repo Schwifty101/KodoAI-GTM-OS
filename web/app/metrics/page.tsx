@@ -21,6 +21,8 @@ import {
 } from "@/lib/metrics";
 import { batchFunnelChart, chartMoney, costBars, dieRows, historyChart, metricsHeader, providerBars, providerLabel, unpricedText } from "@/lib/metricsCharts";
 import { loadMetricsData } from "@/lib/metricsData";
+import { loadHistoryData } from "@/lib/historyData";
+import { earlierBatches, longDate, type LedgerRow } from "@/lib/historyRows";
 import { defaultFrom, kOf, money, spendText } from "@/lib/metricsFormat";
 
 type Counts = Record<string, number>;
@@ -94,6 +96,9 @@ export default function Metrics() {
   const [mErr, setMErr] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [mLoaded, setMLoaded] = useState(false);
+  const [ledger, setLedger] = useState<LedgerRow[]>([]);
+  const [hErr, setHErr] = useState("");
+  const [hLoaded, setHLoaded] = useState(false);
   const [grain, setGrain] = useState<Grain>("week");
   const [to, setTo] = useState(today);
   const [from, setFrom] = useState(() => defaultFrom("week", today()));
@@ -117,6 +122,13 @@ export default function Metrics() {
     loadMetricsData().then(setData).catch((e) => setMErr(hint0017((e as Error).message))).finally(() => setMLoaded(true));
   }, [ready]);
 
+  // Its own load too: the OS tables above still show if the contact history table is missing or slow.
+  useEffect(() => {
+    if (!ready) return;
+    loadHistoryData().then(setLedger).catch((e) => setHErr((e as Error).message)).finally(() => setHLoaded(true));
+  }, [ready]);
+
+  const earlier = useMemo(() => earlierBatches(ledger), [ledger]);
   const d = useMemo(() => dashboardRows(leads.filter((l) => !isTestLead(l.place_id ?? ""))), [leads]);
   const cost = useMemo(() => costRows(d.batches, nos), [d, nos]);
   const alloc = useMemo(() => allocateSpend(data.costs, data.leads), [data]);
@@ -216,6 +228,51 @@ export default function Metrics() {
           </p>
         );
       })}
+
+      <Section title="Earlier batches (before the OS)" count={hLoaded && !hErr ? earlier.batches.length : undefined}>
+        <p>Batch 01, 02 and 03 were mailed from Notion before this app existed. Each person is counted once, from the contact history on file.</p>
+        {hErr && <p className="err">Earlier batches could not be loaded: {hErr}</p>}
+        {!hLoaded && <p className="muted">Loading…</p>}
+        {hLoaded && !hErr && earlier.batches.length === 0 && <EmptyState text="No earlier batches are on file yet. They appear here once the Notion history is loaded into the contact history." />}
+        {earlier.batches.length > 0 && (
+          <>
+            <table className="table table-cards">
+              <thead>
+                <tr>
+                  <th>Batch</th><th>Contacted</th><th>No reply or out of office</th><th>Replied</th><th>Bounced</th><th>Do not contact</th>
+                  {earlier.batches.some((b) => b.other > 0) && <th>Other</th>}
+                  <th>Last send</th>
+                </tr>
+              </thead>
+              <tbody>
+                {earlier.batches.map((b) => (
+                  <tr key={b.batchNo}>
+                    <td data-label="Batch">{b.label}</td>
+                    <td data-label="Contacted">{b.contacted}</td>
+                    <td data-label="No reply or out of office">{b.noReply}</td>
+                    <td data-label="Replied">{b.replied}<span className="muted"> {pct(b.replied, b.contacted) ?? "n/a"}</span></td>
+                    <td data-label="Bounced">{b.bounced}<span className="muted"> {pct(b.bounced, b.contacted) ?? "n/a"}</span></td>
+                    <td data-label="Do not contact">{b.doNotContact}</td>
+                    {earlier.batches.some((x) => x.other > 0) && <td data-label="Other">{b.other}</td>}
+                    <td data-label="Last send">{longDate(b.lastSentOn)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="muted">
+              Counts are what the Notion tracker recorded. The small percentage is the share of contacted. Do not contact also holds some people who bounced or said no, so Bounced and Replied can be lower than the tracker shows.
+            </p>
+            <p className="muted">Last send is the latest date on file. Where follow-up dates were not logged it is the first email plus 7 days, so the real date can be earlier.</p>
+            {earlier.batches.filter((b) => d.batches.some((x) => x.batch_no === b.batchNo)).map((b) => (
+              <p className="muted" key={b.batchNo}>{batchLabel(b.batchNo)} also has leads the OS numbered (see above). They are counted there, not in this row, and the two are never added together.</p>
+            ))}
+          </>
+        )}
+        {earlier.unlabelled > 0 && <p className="muted">{plural(earlier.unlabelled, "Notion contact has", "Notion contacts have")} no batch name and {earlier.unlabelled === 1 ? "is" : "are"} not in the rows above.</p>}
+        {earlier.sheet > 0 && (
+          <p><strong>Sheet contacts with no batch (dates are placeholders):</strong> {earlier.sheet}. The sheet marked them as already mailed but holds no batch or send date. They are not in the rows above.</p>
+        )}
+      </Section>
 
       <h2>Money</h2>
       {mLoaded && !mErr && bRows.length === 0 && <p className="muted">No batch numbers yet, so no cost per batch.</p>}
