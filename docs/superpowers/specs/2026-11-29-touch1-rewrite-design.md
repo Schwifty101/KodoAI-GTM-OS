@@ -76,7 +76,7 @@ Is that something you're working on right now?
 Soban | Founder, KodoAI
 ```
 
-Opener A is 55 words and B is 47 (limit 45 to 70); both have 5 sentences in the body. B says "One runs..." and not "The latest runs...", and has no "for service businesses", so it claims only what the owner confirmed. Footer (opt-out line, postal address) is appended by the existing `_with_footer` when set.
+Opener A is about 58 words and B about 48 (limit 45 to 70; the count uses `str.split`, so the `|` in the signature counts); both have 5 sentences in the body. B says "One runs..." and not "The latest runs...", and has no "for service businesses", so it claims only what the owner confirmed. Footer (opt-out line, postal address) is appended by the existing `_with_footer` when set.
 
 My calls (the owner can overrule):
 - **Touch 1 is filled from the two fixed texts, not written by the model.** Reason: the texts are nearly fixed, so a model adds cost and the chance of an invented claim. Consequence: the "regenerate with an instruction" box has no effect on Touch 1 (the owner edits drafts in place as today).
