@@ -29,6 +29,24 @@ assert.deepEqual([cards[0].apify_usd, cards[0].hunter_credits, cards[0].prospeo_
 assert.equal(cards[0].drafted, 1);
 assert.deepEqual(batchCards([], spend), [], "no batches, no cards");
 
+// skipped leads: a selected lead with a reject_reason was skipped by the drafter, it is not waiting for a draft
+const lots = (n: number, status: string, extra: { approved?: boolean; reject_reason?: string | null } = {}) =>
+  Array.from({ length: n }, () => ({ batch_no: 5, status, approved: true, reject_reason: null, ...extra }));
+const skipRows = outreachRows([...lots(98, "drafted"), ...lots(2, "selected", { reject_reason: "no_touch1_text" })]);
+assert.equal(skipRows[0].leads, 100, "skipped leads still count as numbered");
+assert.equal(skipRows[0].selected, 0, "a selected lead with a reject_reason is not waiting for a draft");
+assert.equal(skipRows[0].approved, 0, "nor is it counted as approved");
+assert.equal(batchState(skipRows[0]).state, "Sending", "98 drafted + 2 skipped: drafts are waiting to go out, not Drafting");
+const skipDone = outreachRows([...lots(97, "sent"), ...lots(1, "replied"), ...lots(2, "selected", { reject_reason: "no_owner_name" })]);
+assert.equal(batchState(skipDone[0]).state, "Done", "everything left is sent or skipped: Done");
+const plain = outreachRows([...lots(98, "drafted"), ...lots(2, "selected")]);
+assert.deepEqual([plain[0].selected, plain[0].approved], [2, 2], "a plain selected lead (no reject_reason) still waits for a draft");
+assert.equal(batchState(plain[0]).state, "Drafting", "a plain selected approved lead is still Drafting");
+const mixed = outreachRows([...lots(97, "drafted"), ...lots(1, "selected"), ...lots(1, "selected", { approved: false, reject_reason: "no_touch1_text" }), ...lots(1, "selected", { reject_reason: "already_contacted" })]);
+assert.deepEqual([mixed[0].selected, mixed[0].approved], [1, 1], "only the selected leads WITH a reject_reason are left out of the counts");
+assert.equal(batchState(mixed[0]).state, "Drafting", "one real selected lead keeps the batch Drafting");
+assert.equal(outreachRows([{ batch_no: 5, status: "drafted", approved: true, reject_reason: "no_touch1_text" }])[0].drafted, 1, "reject_reason only matters for selected leads");
+
 // retryWhy: paused_budget is its own label; queued or running wins; blocked comes last
 const RA = retryArgv("B1");
 assert.equal(retryWhy([], "B1", 0, false), "no named owners");

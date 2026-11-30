@@ -26,8 +26,9 @@ export type OutreachBatch = { batch_no: number; leads: number; base: number; sel
 /**
  * One row per batch of 100, newest first. `leads` is the fill: OS-numbered leads plus the batch_base share (a batch that holds only base leads still gets a row).
  * Counts are by lead status: `approved` is the part of `selected` already approved (drafting makes a lead `drafted`); `replied` includes booked.
+ * A `selected` lead with a reject_reason (no_touch1_text, no_owner_name, already_contacted) was skipped by the drafter: it still counts as numbered but is not waiting for a draft, so it is not in `selected` or `approved`.
  */
-export function outreachRows(leads: { batch_no: number; status: string; approved: boolean }[], base: Record<number, number> = {}): OutreachBatch[] {
+export function outreachRows(leads: { batch_no: number; status: string; approved: boolean; reject_reason?: string | null }[], base: Record<number, number> = {}): OutreachBatch[] {
   const rows = new Map<number, OutreachBatch>();
   const row = (n: number) => {
     let r = rows.get(n);
@@ -38,7 +39,7 @@ export function outreachRows(leads: { batch_no: number; status: string; approved
   for (const l of leads) {
     const r = row(l.batch_no);
     r.leads++;
-    if (l.status === "selected") { r.selected++; if (l.approved) r.approved++; }
+    if (l.status === "selected") { if (!l.reject_reason) { r.selected++; if (l.approved) r.approved++; } }
     else if (l.status === "drafted") r.drafted++;
     else if (l.status === "sent") r.sent++;
     else if (l.status === "replied" || l.status === "booked") r.replied++;
@@ -47,8 +48,8 @@ export function outreachRows(leads: { batch_no: number; status: string; approved
 }
 
 export async function loadOutreachBatches(base: Record<number, number> = {}): Promise<OutreachBatch[]> {
-  const leads = await fetchAll<{ batch_no: number; status: string; approved: boolean }>((f, t) =>
-    supabase.from("leads").select("batch_no,status,approved").not("batch_no", "is", null).order("batch_no").order("id").range(f, t));
+  const leads = await fetchAll<{ batch_no: number; status: string; approved: boolean; reject_reason: string | null }>((f, t) =>
+    supabase.from("leads").select("batch_no,status,approved,reject_reason").not("batch_no", "is", null).order("batch_no").order("id").range(f, t));
   return outreachRows(leads, base);
 }
 
