@@ -1,7 +1,8 @@
-"""Draft pass: Touch 1 by the model under mechanical checks, Touch 2 and 3 from fixed templates. Nothing here sends."""
+"""Draft pass: Touch 1 from one of two fixed texts (no model call), Touch 2 and 3 from fixed templates, all under mechanical checks. Nothing here sends."""
 
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 from datetime import date, timedelta
@@ -25,6 +26,29 @@ OFFER = re.compile(r"\b(demo|meeting|free trial|trial|audit|calendar|schedule a|
 SOFT_OUT = re.compile(r"\b(no worries|or not|if not|not right now|no pressure)\b", re.I)
 LIMITS = {1: (45, 70), 2: (10, 35), 3: (15, 40)}  # words; Touch 1 counts everything, Touch 2 and 3 exclude greeting and signature
 OFFSETS = {1: 0, 2: 3, 3: 7}
+# The two Touch 1 texts. They must stay identical to "Touch 1 openers (2026-11-30)" in MedSpa/KodoAI-Cold-Outreach-Writing-Rules.md (tests compare them).
+OPENERS = {
+    "story": """{First},
+
+I'm Soban, founder of KodoAI. I once asked a clinic about a treatment and got a call back more than a month later. I'd lost interest by then.
+
+I build custom AI systems that answer new inquiries fast, including after hours.
+
+Is getting inquiries to a booking something you're working on right now?
+
+Soban | Founder, KodoAI""",
+    "builder": """{First},
+
+I'm Soban, founder of KodoAI. I build custom AI systems. One runs inquiries and intake for a firm and is in use there.
+
+I build around the handoff between an inquiry landing and someone booking.
+
+Is that something you're working on right now?
+
+Soban | Founder, KodoAI""",
+}
+ARMS = tuple(OPENERS)  # ("story", "builder"); the order maps the hash parity
+TOUCH1_VECTORS = {"conversion_recovery": ("getting inquiries to a booking", "inquiry follow-up")}  # vector -> (objective, subject topic); other vectors have no text yet
 
 
 def touch_date(first_sent: date, touch_no: int) -> date:
@@ -97,12 +121,34 @@ def strip_footer(body: str) -> str:
     return body[: -len(f)].rstrip() if f and body.endswith(f) else body
 
 
+def owner_first_name(owner_name: str | None) -> str:
+    """First word of the owner's name; `dana` and `DANA` become `Dana`, mixed case such as `DeAnna` stays as written."""
+    words = (owner_name or "").split()
+    if not words:
+        raise ValueError("no owner name")
+    w = words[0]
+    return w.capitalize() if w.islower() or w.isupper() else w
+
+
+def opener_for(lead_id: str) -> str:
+    """Stable near 50/50 split: the parity of the first byte of the id's SHA-256."""
+    return ARMS[hashlib.sha256(lead_id.encode()).digest()[0] % len(ARMS)]
+
+
+def render_touch1(opener: str, first_name: str, company: str, vector: str | None) -> dict:
+    if opener not in OPENERS:
+        raise ValueError(f"unknown opener {opener!r}")
+    if vector not in TOUCH1_VECTORS:
+        raise ValueError(f"no Touch 1 text for vector {vector!r}")
+    objective, topic = TOUCH1_VECTORS[vector]
+    return {"subject": f"{company} / {topic}", "body": OPENERS[opener].replace("{First}", first_name), "objective": objective}
+
+
 def build_followup(touch_no: int, first_name: str, company: str, objective: str) -> str:
     if touch_no == 2:
         return f"{first_name},\n\nIs {objective} something you're working on right now, or is it not a priority?\n\nSoban"
-    if touch_no == 3:
-        return (f"{first_name},\n\nWe're choosing med-spa partners who are ready to make {objective} a priority this quarter.\n\n"
-                f"Is that where {company} is right now?\n\nSoban")
+    if touch_no == 3:  # a plain goodbye: no claim, no scarcity (spec 5.4 option B); `company` is unused but kept in the signature
+        return f"{first_name},\n\nI'll stop writing after this one. Is {objective} worth revisiting later, or should I close it out?\n\nSoban"
     raise ValueError("only Touch 2 and 3 are templates; there is no Touch 4")
 
 
@@ -141,16 +187,16 @@ def _with_footer(body: str) -> str:
 
 
 def _store(db, lead: dict, touch_no: int, subject: str, body: str, objective: str, today: date, status: str = "drafted",
-           problems: list[str] | None = None, thread_id=None) -> None:
+           problems: list[str] | None = None, thread_id=None, opener: str | None = None) -> None:
     db.table("touches").insert({"lead_id": lead["id"], "touch_no": touch_no, "status": status, "gmail_thread_id": thread_id, "problems": problems or [],
-                                "subject": subject, "body": body, "objective": objective, "scheduled_for": today.isoformat()}).execute()
+                                "subject": subject, "body": body, "objective": objective, "scheduled_for": today.isoformat(), "opener": opener}).execute()
 
 
 def _skip(lead: dict, why: str) -> None:
     print(f"skipped {lead.get('name')}: {why}", file=sys.stderr)
 
 
-def run_draft(db, llm, batch_id: str | None, today: date, only_mailboxes: set[str] | None = None, batch_no: int | None = None) -> int:
+def run_draft(db, batch_id: str | None, today: date, only_mailboxes: set[str] | None = None, batch_no: int | None = None) -> int:
     """Exactly one of `batch_id` (an intake batch) or `batch_no` (an outreach batch, which spans intake batches)."""
     if (batch_id is None) == (batch_no is None):
         raise ValueError("pass exactly one of batch_id and batch_no")
@@ -163,14 +209,15 @@ def run_draft(db, llm, batch_id: str | None, today: date, only_mailboxes: set[st
         if blocked:
             db.table("leads").update({"status": Status.SUPPRESSED.value, "reject_reason": blocked} if blocked == "suppressed" else {"reject_reason": blocked}).eq("id", lead["id"]).execute()
             continue
+        opener = opener_for(lead["id"])
         try:
-            with spend_context(batch_id=batch_id or lead["batch_id"], lead_id=lead["id"]):
-                d = draft_touch1(llm, lead)
-        except Exception as e:
-            _skip(lead, f"{type(e).__name__}: {str(e)[:120]}")
-            continue  # stays `selected`, retried next run
+            d = render_touch1(opener, owner_first_name(lead["owner_name"]), lead["name"], lead.get("vector"))
+        except ValueError as e:
+            _skip(lead, str(e))
+            continue  # no text for this vector, or no owner name: stays `selected`
+        problems = check_draft(d["body"], 1) + check_subject(d["subject"], 1)  # safety net: the fixed texts and the checks must agree
         assign_mailbox(db, lead["id"], today, only_mailboxes)
-        _store(db, lead, 1, d["subject"], _with_footer(d["body"]) if d["body"] else "", d["objective"], today, "held" if d["problems"] else "drafted", d["problems"])
+        _store(db, lead, 1, d["subject"], _with_footer(d["body"]), d["objective"], today, "held" if problems else "drafted", problems, opener=opener)
         db.table("leads").update({"status": Status.DRAFTED.value}).eq("id", lead["id"]).execute()
         done += 1
     return done
@@ -192,7 +239,7 @@ def run_followups(db, today: date) -> int:
             continue
         with spend_context(lead_id=lead["id"]):
             subject = "Re: " + re.sub(r"^Re:\s*", "", t1["subject"])
-            body = build_followup(n, lead["owner_name"].split()[0], lead["name"], t1["objective"])
+            body = build_followup(n, owner_first_name(lead["owner_name"]), lead["name"], t1["objective"])
             _store(db, lead, n, subject, _with_footer(body), t1["objective"], today, thread_id=t1["gmail_thread_id"])  # In-Reply-To is resolved at send time
         done += 1
     return done

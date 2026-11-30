@@ -204,7 +204,7 @@ def cmd_select(a: argparse.Namespace) -> None:
 def cmd_draft(a: argparse.Namespace) -> None:
     db = get_db()
     only = {m["id"] for m in db.table("mailboxes").select("id,address").in_("address", a.mailbox).execute().data} if a.mailbox else None
-    print(f"drafted {run_draft(db, complete_json, a.batch, date.today(), only, batch_no=a.batch_no)} Touch 1 drafts stored (nothing sent)")
+    print(f"drafted {run_draft(db, a.batch, date.today(), only, batch_no=a.batch_no)} Touch 1 drafts stored (nothing sent)")
 
 
 def cmd_followups(a: argparse.Namespace) -> None:
