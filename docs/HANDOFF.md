@@ -1,4 +1,6 @@
-# HANDOFF: KodoAI GTM OS (updated 2026-11-29)
+# HANDOFF: KodoAI GTM OS (updated 2026-11-30)
+
+Notes dated before 2026-11-29 are history and section 0 wins.
 
 Read section 0, then `CLAUDE.md`. Section 0 is the current state and is enough to continue. Sections 1-11 are reference (written 2026-11-11, patched 2026-11-14). Anything not checked is marked **unverified**.
 
@@ -15,8 +17,8 @@ Read section 0, then `CLAUDE.md`. Section 0 is the current state and is enough t
 | Plan 9 recontact policy | BUILT, deployed with `recontact_on` OFF. Migration 0018 applied; backfill applied 2026-11-28: 234 ledger rows (215 no_reply, 11 do_not_contact, 6 bounce, 1 replied, 1 auto_reply); `suppression` untouched (522 rows) |
 | Autopilot, yield-aware walk, Serper key fallback, unique open-job index (migration 0016) | BUILT, deployed. Autopilot is ON but idle at `paused: out of credits` (all 4 Hunter free keys spent; resets next month; set the limit before pressing Resume, default form value is $2, stored $15) |
 | UI redesign (2026-11-28) | BUILT, pushed: design system, display settings, all 11 pages. Spec `docs/superpowers/specs/2026-11-28-ui-usability-design.md` |
-| First real send | NOT DONE. `sending_on` OFF. 75 selected leads await the owner's approval on `/review` (63 Batch 03, 12 Batch 04); 5 drafts approved (template drafts, to be regenerated after the new email rules) |
-| Email copy and angle strategy | UNPARKED 2026-11-29: next piece of work; see `docs/NEXT-email-strategy.md` (owner's read at the bottom) |
+| First real send | NOT DONE. `sending_on` OFF. 75 selected leads await the owner's approval on `/review` (63 Batch 03, 12 Batch 04); the approved drafts that still carry the old Touch 1 text are replaced by `scripts/replace_old_touch1.py` (owner runs `--confirm`, then approves them again) |
+| Email copy and angle strategy | DECIDED 2026-11-30 and BUILT on branch `touch1-rewrite` (not merged, not pushed, not deployed). Touch 1 is fixed text with two openers (`story`, `builder`) tagged in `touches.opener`; Touch 2 and 3 are fixed text; no named clients; Metrics "By opener"; early re-contact of Batch 03 (`release-early`, `recontact --only-source-ref`); one-off `scripts/replace_old_touch1.py`. Migration 0019 (`touches.opener`) is applied (owner's yes 2026-11-30); the deployed worker does not use it until the deploy. Spec `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`, plan `docs/superpowers/plans/2026-11-30-touch1-rewrite.md`, summary `docs/NEXT-email-strategy.md` |
 
 Plans: `docs/superpowers/plans/` (roadmap `2026-11-12-gtm-os-roadmap.md`; Plans 6-9 and the UI spec are dated 2026-11-24 to 2026-11-28). Design: `docs/superpowers/specs/2026-11-12-gtm-os-operating-layer-design.md`.
 
@@ -35,7 +37,7 @@ Applying a migration: psql through the Tokyo pooler, see the memory note and sec
 
 | Item | Fact |
 |---|---|
-| Supabase | Project KodoAI-GTM-OS, id `alvxsbnfthvaiquhytig`, Tokyo. Migrations 0001-0018 all applied (0016 jobs_open_unique, 0017 metrics events, 0018 contact_history; applied with psql via the Tokyo pooler `aws-0-ap-northeast-1.pooler.supabase.com:5432`, user `postgres.alvxsbnfthvaiquhytig`, password `SUPABASE_DB_PASSWORD`; earlier ones were (0013 Plan 4 draft/send columns, 0014 `mailboxes.allowance_today`/`allowance_date`, 0015 Plan 5 `sheet_rows` table and `leads.owner_linkedin`): 0009 job heartbeat, 0010 `coverage` + `leads.batch_no` + `leads.tz`, 0011 `claim_job(include_test)` (a live worker never claims test-marked jobs), 0012 `batch_no_spend` view |
+| Supabase | Project KodoAI-GTM-OS, id `alvxsbnfthvaiquhytig`, Tokyo. Migrations 0001-0019 all applied (0019 touches.opener, 0016 jobs_open_unique, 0017 metrics events, 0018 contact_history; applied with psql via the Tokyo pooler `aws-0-ap-northeast-1.pooler.supabase.com:5432`, user `postgres.alvxsbnfthvaiquhytig`, password `SUPABASE_DB_PASSWORD`; earlier ones were (0013 Plan 4 draft/send columns, 0014 `mailboxes.allowance_today`/`allowance_date`, 0015 Plan 5 `sheet_rows` table and `leads.owner_linkedin`): 0009 job heartbeat, 0010 `coverage` + `leads.batch_no` + `leads.tz`, 0011 `claim_job(include_test)` (a live worker never claims test-marked jobs), 0012 `batch_no_spend` view |
 | Google accounts (owner-confirmed 2026-11-14) | Workspace admin `soban@sobanahmad.dev` (primary domain `sobanahmad.dev`, secondary `kodoai.xyz`, paid plan). Sending mailbox `soban@kodoai.xyz`: owns GCP project `kodoai-gtm-os` (number 343452321933), which holds only the Gmail API Desktop OAuth client (consent screen Internal; the client file and token live in git-ignored `.secrets/`). Personal `sobanahmad2003@gmail.com`: the `gcloud` login and owner of `gen-lang-client-0603350481` (Vertex Gemini and the Google credit). Two projects, two jobs; the OS never logs into `sobanahmad.dev` |
 | GCP | Project `gen-lang-client-0603350481`, full pay-as-you-go account (upgraded before 2027-02-09, nothing is deleted). Budget alert "GTM OS monthly" $20 USD at 50/90/100 percent (warns, does not cap). `allow_paid_gemini` (off by default) is the only Gemini spend guard |
 | GCP APIs enabled | compute, secretmanager, cloudbilling, apikeys, billingbudgets, geocoding-backend (plus pre-existing iap) |
@@ -126,10 +128,12 @@ Concise answers; no assumptions; verify before claiming; one question at a time 
 
 ### (i) First steps for the next session, in order
 
-1. Email strategy and drafting rules (`docs/NEXT-email-strategy.md`): study Rob Snyder's guidance, decide the founder-led Touch 1, update `MedSpa/`, `gtm/data/draft_prompt.md`, `signal_prompt.md`, `gtm/draft.py check_draft` and tests, then regenerate the 5 approved drafts.
-2. Owner approves leads on `/review`, decides the footer (opt-out line, postal address), then starts the first real send himself (ramp 20, +3 a day). Batch 03 follow-ups (Touch 2 and 3) were never sent: plan them.
-3. Hunter reset next month: set the autopilot limit, press Resume.
-4. `recontact_on` stays off until the strategy, footer and a Hunter allowance are decided.
+1. Read the new Touch 1 text (spec section 5.1) and Touch 3 (section 5.4). If it is right, run `PYTHONPATH=. uv run python scripts/replace_old_touch1.py` (dry run), then with `--confirm`. It puts the unsent old-text drafts back to the fixed text. Approve the 4 replaced drafts again in the UI.
+2. Deploy only with the queue idle, and only after the owner says yes (the branch is not merged). A queued `redraft` job that still carries the old instruction argument fails cleanly after the deploy.
+3. Owner approves leads on `/review`, decides the footer (opt-out line, postal address), then starts the first real send himself (ramp 20, +3 a day). Batch 03 follow-ups (Touch 2 and 3) were never sent: plan them.
+4. `recontact_on` is the owner's switch, off until he decides. The 29 Batch 03 contacts are the early-release set (`release-early --source-ref Batch03`); the role-address Batch 03 row passes 60 days about 2026-12-16, after which a Batch-03-only `recontact` run with allowance 0 refuses until that row is handled.
+5. Hunter reset next month: set the autopilot limit, press Resume.
+6. Outside this repo: the Notion tracker page and the ChatGPT project copies of the `MedSpa/` files may still carry the old "We've worked with ..." line and need the owner's edit or re-upload. The kodoai.xyz website claims are also outside this repo.
 
 Remaining small follow-up: Alaska/Hawaii UTC-day ramp edge (no AK/HI leads). (The other four small follow-ups, test-batch sweep, reply tests on a fixture mailbox, stamped allowance and the redraft edit guard, are in PR #14.)
 
@@ -191,7 +195,7 @@ All Python is run as `uv run python -m gtm.cli <pass>` from the repo root. Lead 
 | `gtm/signals.py` | `fetch_evidence` (13 site paths, booking platform detection), `validate_signal`, `judge_to_signal`, `run_signals` |
 | `gtm/select.py` | `select_decision`, `blocked_reason`, `_blocklists`, `run_select` (model writes only the one-line reason, with a code fallback) |
 | `gtm/mailboxes.py` | `assign_mailbox` (sticky, least-loaded, optional restriction) |
-| `gtm/draft.py` | `check_draft` (mechanical writing rules), `draft_touch1`, `build_followup`, `footer`, `run_draft` (needs `approved=true`), `run_followups` |
+| `gtm/draft.py` | `check_draft` (mechanical writing rules, `past_work_claim`), `opener_for`, `render_touch1` (fixed text, no model call), `build_followup`, `footer`, `run_draft` (needs `approved=true`; skips non-`conversion_recovery` leads), `run_followups` |
 | `gtm/gmail.py` | OAuth, `create_draft`, `send_draft`, `parse_message`, `thread_messages`, `recent_bounces` |
 | `gtm/send.py` | `allowance`, `should_pause`, `send_tick` (the one sender, run by the worker on its own thread; see CLAUDE.md, Sending) |
 | `gtm/replies.py` | `classify_reply` (rules first: bounce, auto-reply, opt-out; then `local_kind`: bare-decline allow-list `NEG_FULL` and positive cues; the model decides the rest), `apply_reply` (negative: suppression reason `not-interested`), `run_replies` |
@@ -201,7 +205,7 @@ All Python is run as `uv run python -m gtm.cli <pass>` from the repo root. Lead 
 | `gtm/budget.py` | Daily provider caps and the paid-Gemini gate; `BudgetExceeded` (the worker maps it to `paused_budget`) |
 | `gtm/jobs.py` | `enqueue`, `claim` (atomic `claim_job` RPC), `finish` (only ends `running` jobs), `requeue_stale` (fails a job after 3 attempts) over the `jobs` table |
 | `gtm/worker.py` | `gtm worker`: polls `jobs`, runs allowed passes through the CLI parser with stdout captured as the result, and runs `send_tick` on its own thread |
-| `gtm/data/` | `draft_prompt.md` (Touch 1 system prompt), `signal_prompt.md` (condensed MedSpa Touch-1 sections 4-5; a test pins the vector names), `chains.txt` |
+| `gtm/data/` | `signal_prompt.md` (condensed MedSpa Touch-1 sections 4-5; a test pins the vector names), `chains.txt` |
 | `deploy/` | VM bootstrap, `deploy.sh` (git archive over `gcloud compute ssh`), `fetch_secrets.py`, systemd unit, DB latency script; see `docs/runbooks/cloud-runner.md` |
 | `supabase/migrations/0001_init.sql` | 6 tables, RLS on |
 | `0002` | `leads.categories text[]`, `leads.closed` |
@@ -425,7 +429,7 @@ Rules: CLAUDE.md Rules. Also:
 
 ## 11. Where the owner's outreach rules live
 
-`MedSpa/` is the source of truth for email content (code carries condensed or mechanical copies: `gtm/data/signal_prompt.md`, `gtm/data/draft_prompt.md`, `check_draft`). Authority order (ledger): the owner's chat instructions win over `MedSpa/` where they conflict (US only, no day spas).
+`MedSpa/` is the source of truth for email content (code carries a condensed or mechanical copy: `gtm/data/signal_prompt.md`, `check_draft`, and the fixed Touch 1 text in `gtm/draft.py`). Authority order (ledger): the owner's chat instructions win over `MedSpa/` where they conflict (US only, no day spas).
 
 | File | Governs |
 |---|---|

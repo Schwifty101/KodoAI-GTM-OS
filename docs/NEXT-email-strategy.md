@@ -1,9 +1,9 @@
-# Parked task: finalise the email copy and angle strategy
+# Email copy and angle strategy
 
-Status: **UNPARKED 2026-11-29 (owner: the OS is complete, start the email strategy; see the update at the bottom).** Was parked by the owner on 2026-11-12. Come back to this when the strategy for the ongoing Batch03 is finalised (Batch03 is still the live Notion log until about 100 unique sends). Not part of the OS build brainstorm.
+Status: **DECIDED 2026-11-30 and built on branch `touch1-rewrite` (not merged, not pushed, not deployed).** Design: `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`. Plan: `docs/superpowers/plans/2026-11-30-touch1-rewrite.md`. What is open now is in `docs/HANDOFF.md` section 0. The notes below are history (parked 2026-11-12, unparked 2026-11-29). The decision is at the bottom.
 
 ## What to finalise
-1. The instruction documents for email drafting: `MedSpa/` (source of truth), the condensed copies `gtm/data/draft_prompt.md` and `gtm/data/signal_prompt.md`, and the mechanical checks in `gtm/draft.py` (`check_draft`).
+1. The instruction documents for email drafting: `MedSpa/` (source of truth), the condensed copy `gtm/data/signal_prompt.md`, and the mechanical checks in `gtm/draft.py` (`check_draft`). Touch 1 is now fixed text in `gtm/draft.py`; the old Touch 1 prompt file is gone.
 2. The angles (today: vectors `conversion_recovery`, `capacity`, `rebooking_retention`; lanes signal-led vs relevance-led) and how to adjust them from data, not from opinion.
 3. Owner's stated copy requirement (2026-11-12): emails must be very simple and easy to understand, still following the `MedSpa/` guidelines.
 
@@ -23,6 +23,13 @@ Status: **UNPARKED 2026-11-29 (owner: the OS is complete, start the email strate
 ## Update 2026-11-29 (owner's read, to continue in a new session)
 - Nothing was sent after 2026-10-12 and no follow-ups went out, so Batch03 (30 leads) is missing Touch 2 and 3. Batches 1 to 3: 218 first emails, 12 bounces (5.5%), 4 negative replies, 2 out-of-office, 0 positive.
 - Owner follows Rob Snyder's framework and believes it is 99 percent complete; the missing 1 percent costs replies and engagement (an assumption, not tested).
-- Owner's hypothesis: the opener should be founder-led, not name-dropping. The current line "We've worked with Rolls-Royce, Saudi Aramco and Patagonia" is in `gtm/data/draft_prompt.md`; the owner has no med-spa customer yet, so any customer-experience opener is unavailable. Verify every claim is true before it is sent.
+- Owner's hypothesis: the opener should be founder-led, not name-dropping. The old Touch 1 line named three big clients; the owner confirmed on 2026-11-29 that the work was not KodoAI's, so it is removed and `check_draft` blocks it. The owner has no med-spa customer yet, so any customer-experience opener is unavailable. Verify every claim is true before it is sent.
 - Plan: study Rob Snyder's published writing (Substack and other articles) for how to land a first customer, compare with the current rules, then rewrite the Touch 1 rules and test per batch of 100.
 - Reference: owner's ChatGPT comparison with swans.co (custom AI department for personal injury law firms: sells the business outcome first, custom build around each firm's tools). KodoAI's med-spa offer is the same model with a narrower scope (inquiry to booking, capacity, rebooking). Swans' results and founder background are its own proof and must not be transferred to KodoAI.
+
+## Decision 2026-11-30
+- Touch 1 is fixed text, no model call. Two openers, `story` and `builder`, are assigned per lead (about 50/50) and stored in `touches.opener`, so Metrics "By opener" can compare them. First test: `conversion_recovery` only.
+- Only facts the owner confirmed may appear (spec section 3). No named client, no "we've worked with", no result or number.
+- Touch 3 is a plain goodbye with a question. Touch 2 is one question.
+- The 29 Batch 03 contacts with a delivered, non-role email can be re-approached early as round 2 (spec section 5.8). `recontact_on` stays the owner's switch.
+- Not decided here: a third opener, a signal line in the email, a law-firm batch. They wait for the first results.
