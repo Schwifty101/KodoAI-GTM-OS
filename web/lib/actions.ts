@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { SETTING_FIELDS, validSetting } from "./settings";
+import { editedOpener } from "./openers";
 import { CONFIRM_KINDS, PREVIEW_MAX_AGE_MS, alreadyApplied, baseKind, findPreview, isConfirmFlag, jobPayload, type JobRow } from "./runnow";
 
 // Every operator write goes through here so scripts/verify.ts can exercise the exact same calls under RLS.
@@ -134,8 +135,13 @@ async function one(p: PromiseLike<{ data: { id: string }[] | null; error: { mess
 }
 
 /** An edit clears approval and any planned slot; check-drafts re-checks it. Guarded by status, so a touch the tick claims meanwhile matches nothing. */
-export const saveDraftEdit = (touchId: string, subject: string, body: string) =>
-  one(supabase.from("touches").update({ subject, body, status: "edited", approved_at: null, send_at: null }).eq("id", touchId).in("status", ["drafted", "held", "edited", "approved", "scheduled"]).select("id"));
+export async function saveDraftEdit(touchId: string, subject: string, body: string) {
+  // A changed Touch 1 body moves the opener tag to its *_edited form; the tag goes in the same update. If the read finds nothing, the guarded update below reports it.
+  const { data: cur } = await supabase.from("touches").select("opener,touch_no,body").eq("id", touchId).maybeSingle();
+  const opener = cur ? editedOpener(cur.opener, cur.touch_no, cur.body ?? "", body) : null;
+  const tagged = cur && opener !== cur.opener ? { opener } : {};
+  await one(supabase.from("touches").update({ subject, body, status: "edited", approved_at: null, send_at: null, ...tagged }).eq("id", touchId).in("status", ["drafted", "held", "edited", "approved", "scheduled"]).select("id"));
+}
 
 export const approveTouches = (ids: string[]) =>
   ok(supabase.from("touches").update({ status: "approved", approved_at: new Date().toISOString() }).in("id", ids).eq("status", "drafted"));
