@@ -365,3 +365,95 @@ def test_out_of_credits_stops_the_run_and_leaves_the_rest_untouched(env):
     assert [l["history_id"] for l in db.new_leads] == ["H1", "H2"] and len(env.costs) == 2
     assert [r["id"] for r in db.tables["contact_history"]] == ["H1", "H2"]  # no snapshot for the unreached OS lead
     assert sorted(l["place_id"] for l in db.tables["leads"]) == ["ChIJ9", "recontact:H1", "recontact:H2"]
+
+
+# ---- early release (Touch 1 design 5.8): owner-listed ledger ids skip the days test and the Hunter re-check ----
+@pytest.fixture
+def early(env, monkeypatch):
+    """Early-release setting lives in env.S; set_setting writes there, never to the real settings row."""
+    from gtm import recontact_pass
+
+    monkeypatch.setattr(recontact_pass, "set_setting", lambda db, key, value: env.S.__setitem__(key, value))
+    return env
+
+
+def no_hunter(monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("verify_lead must not be called for an early row")
+    monkeypatch.setattr("gtm.recontact_pass.verify_lead", boom)
+
+
+def test_early_row_is_created_enriched_without_calling_hunter_or_needing_allowance(early, monkeypatch):
+    no_hunter(monkeypatch)
+    early.S.update({"recontact_hunter_allowance_credits": 0.0, "recontact_early_release": ["H1"]})
+    db = world([hist(1, last=10, source_ref="Batch03")])  # 10 days old: only the early list releases it
+    assert run(early, db) == {"candidates": 1, "enriched": 1}
+    [lead] = db.new_leads
+    assert (lead["email_source"], lead["round"], lead["status"], lead["email_verified"], lead["owner_email"]) == (
+        "history-delivered", 2, "enriched", True, "owner1@clinic1.example.test")
+    assert early.costs == []
+    early.S["recontact_early_release"] = []
+    assert candidates(world([hist(1, last=10)]), TODAY) == []  # not listed: still inside its 60 days
+
+
+def test_early_row_with_a_role_email_is_skipped_as_role_email(early, monkeypatch):
+    no_hunter(monkeypatch)
+    early.S.update({"recontact_hunter_allowance_credits": 0.0, "recontact_early_release": ["H1"]})
+    db = world([hist(1, last=10, email="info@clinic1.example.test")])
+    assert run(early, db) == {"candidates": 1, "role_email": 1}
+    assert db.new_leads == [] and db.writes == []
+
+
+def test_a_non_early_row_still_needs_the_allowance(early, monkeypatch):
+    no_hunter(monkeypatch)
+    early.S.update({"recontact_hunter_allowance_credits": 0.0, "recontact_early_release": ["H1"]})
+    db = world([hist(1, last=10, source_ref="Batch03"), hist(2, last=100, source_ref="Batch02")])
+    with pytest.raises(BudgetExceeded):
+        run(early, db)
+    assert db.writes == [] and early.costs == []
+    assert run_recontact(db, None, 5, True, TODAY, only_source_ref="Batch03") == {"candidates": 1, "enriched": 1}  # early only: no allowance needed
+
+
+def test_only_source_ref_limits_the_candidates(early, capsys):
+    db = world([hist(1, source_ref="Batch03"), hist(2, source_ref="Batch02"), hist(3)])
+    assert run_recontact(db, None, None, False, TODAY, only_source_ref="Batch03") == {"candidates": 1, "eligible": 1}
+    assert "would verify 1" in capsys.readouterr().out
+    p = pool(early)
+    assert run_recontact(db, p, 5, True, TODAY, only_source_ref="Batch03") == {"candidates": 1, "enriched": 1}
+    assert [l["history_id"] for l in db.new_leads] == ["H1"] and p.calls == ["owner1@clinic1.example.test"]
+
+
+def test_dry_run_counts_early_rows_apart_and_never_as_verifications(early, capsys):
+    early.S["recontact_early_release"] = ["H1"]
+    db = world([hist(1, last=10), hist(2)])
+    assert run_recontact(db, None, None, False, TODAY) == {"candidates": 2, "eligible": 2}
+    out = capsys.readouterr().out
+    assert "early 1, re-verify 1" in out and "would verify 1" in out and db.writes == []
+
+
+def ledger_for_release():
+    return [hist(1, source_ref="Batch03"), hist(2, source_ref="Batch03", outcome="bounce"), hist(3, source_ref="Batch03", outcome="replied"),
+            hist(4, source_ref="Batch03", outcome="do_not_contact"), hist(5, source_ref="Batch03", outcome="negative"),
+            hist(6, source_ref="Batch03", outcome="opt_out"), hist(7, source_ref="Batch03", email="info@clinic7.example.test"),
+            hist(8, source_ref="Batch03", round=3), hist(9, source_ref="Batch03", email=None), hist(10, source_ref="Batch03", outcome="auto_reply"),
+            hist(11, source_ref="Batch02")]
+
+
+def test_release_early_dry_run_writes_nothing(early):
+    from gtm.recontact_pass import release_early
+
+    db = world(ledger_for_release())
+    got = release_early(db, "Batch03", False, TODAY)
+    assert got == {"rows": 10, "listable": 2, "already_listed": 0, "skipped_role": 1, "skipped_not_clear": 7}
+    assert "recontact_early_release" not in early.S and db.writes == []
+
+
+def test_release_early_confirm_lists_only_clear_non_role_rows_and_is_idempotent(early):
+    from gtm.recontact_pass import release_early
+
+    early.S["recontact_early_release"] = ["Hzz"]
+    db = world(ledger_for_release())
+    assert release_early(db, "Batch03", True, TODAY)["listable"] == 2
+    assert early.S["recontact_early_release"] == ["H1", "H10", "Hzz"]
+    assert release_early(db, "Batch03", True, TODAY) == {"rows": 10, "listable": 2, "already_listed": 2, "skipped_role": 1, "skipped_not_clear": 7}
+    assert early.S["recontact_early_release"] == ["H1", "H10", "Hzz"] and db.writes == []

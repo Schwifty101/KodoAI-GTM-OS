@@ -260,3 +260,45 @@ def test_last_sent_bound_is_the_later_of_last_contacted_and_day_seven():
     assert last_sent_bound(initial, date(2026, 9, 9)) == date(2026, 9, 9)
     assert last_sent_bound(initial, None) == date(2026, 9, 9)
     assert last_sent_bound(initial, date(2026, 8, 1)) == date(2026, 9, 9)
+
+
+# ---- early release (Touch 1 design 5.8): an owner-listed ledger id skips the days test only ----
+def early_rel(sup_rows, hist_rows, early, days=60, max_rounds=3):
+    return released_keys(sup_rows, hist_rows, TODAY, days, max_rounds, early=frozenset(early))
+
+
+def test_early_id_skips_only_the_days_test():
+    row = hist(last=ago(5), id="h1")
+    assert rel([sup(email="dana@glow.com")], [row]) == set()
+    assert early_rel([sup(email="dana@glow.com")], [row], {"h1"}) == {"dana@glow.com", "glow.com"}
+    assert clear_rows([], [row], TODAY, 60, 3, early=frozenset({"h1"})) == [row]
+    for bad in (None, "", "not-a-date"):  # a missing or unparseable date still blocks a listed id
+        assert clear_rows([], [{**row, "last_sent_on": bad}], TODAY, 60, 3, early=frozenset({"h1"})) == []
+
+
+@pytest.mark.parametrize("outcome", ["bounce", "replied", "do_not_contact", "negative", "opt_out", "unknown", None])
+def test_early_id_with_a_bounce_replied_or_dnc_outcome_stays_blocked(outcome):
+    row = hist(outcome=outcome, last=ago(5), id="h1")
+    assert early_rel([sup(email="dana@glow.com")], [row], {"h1"}) == set()
+    assert clear_rows([], [row], TODAY, 60, 3, early=frozenset({"h1"})) == []
+
+
+@pytest.mark.parametrize("reason", ["bounce", "do-not-contact", "not-interested", "sheet-dropped", None])
+def test_early_id_with_a_permanent_suppression_key_stays_blocked(reason):
+    row = hist(last=ago(5), id="h1")
+    s = [sup(email="dana@glow.com", reason=reason)]
+    assert early_rel(s, [row], {"h1"}) == set()
+    assert clear_rows(s, [row], TODAY, 60, 3, early=frozenset({"h1"})) == []
+
+
+@pytest.mark.parametrize("rnd", [3, 4, "x"])
+def test_round_cap_still_applies_to_early_ids(rnd):
+    row = hist(last=ago(5), id="h1", round=rnd)
+    assert early_rel([], [row], {"h1"}) == set()
+    assert clear_rows([], [row], TODAY, 60, 3, early=frozenset({"h1"})) == []
+
+
+def test_an_id_not_listed_is_unchanged():
+    young, old = hist(last=ago(5), id="h1"), hist(email="b@old.com", domain="old.com", id="h2")
+    assert early_rel([], [young, old], {"h9"}) == rel([], [young, old]) == {"b@old.com", "old.com"}
+    assert clear_rows([], [young, old], TODAY, 60, 3, early=frozenset({"h9"})) == clear_rows([], [young, old], TODAY, 60, 3) == [old]

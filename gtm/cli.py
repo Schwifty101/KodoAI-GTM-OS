@@ -137,9 +137,15 @@ def cmd_recontact(a: argparse.Namespace) -> None:
 
     pool = HunterPool(get_settings().hunter_keys) if a.confirm else None  # a dry run reads only and never builds the pool
     try:
-        run_recontact(get_db(), pool, a.limit, a.confirm, date.today())  # prints its own counts; refuses --confirm without recontact_on, --limit or allowance
+        run_recontact(get_db(), pool, a.limit, a.confirm, date.today(), only_source_ref=a.only_source_ref)  # prints its own counts; refuses --confirm without recontact_on, --limit or allowance
     except ValueError as e:
         sys.exit(str(e))
+
+
+def cmd_release_early(a: argparse.Namespace) -> None:
+    from gtm.recontact_pass import release_early
+
+    release_early(get_db(), a.source_ref, a.confirm, date.today())  # prints its own counts
 
 
 def cmd_backfill_contacts(a: argparse.Namespace) -> None:
@@ -386,8 +392,13 @@ def build_parser() -> argparse.ArgumentParser:
     t.set_defaults(fn=cmd_tz_backfill)
     rc = sub.add_parser("recontact", help="re-verify and re-enter released past contacts as new leads (dry run unless --confirm; Apply needs --limit)")
     rc.add_argument("--limit", type=int, help="max new leads this run (required with --confirm)")
+    rc.add_argument("--only-source-ref", help="only ledger rows with this contact_history.source_ref (e.g. Batch03)")
     rc.add_argument("--confirm", action="store_true")
     rc.set_defaults(fn=cmd_recontact)
+    re_ = sub.add_parser("release-early", help="list the clear, non-role ledger rows of one source_ref in recontact_early_release (dry run unless --confirm)")
+    re_.add_argument("--source-ref", required=True, help="contact_history.source_ref, e.g. Batch03")
+    re_.add_argument("--confirm", action="store_true")
+    re_.set_defaults(fn=cmd_release_early)
     bc = sub.add_parser("backfill-contacts", help="load the Notion tracker CSV (and with --sheet the green sheet rows) into contact_history (dry run unless --confirm)")
     bc.add_argument("file", help="Notion CSV export")
     bc.add_argument("--sheet", action="store_true", help="also read the sheet_id setting's sheet for green rows (read only)")

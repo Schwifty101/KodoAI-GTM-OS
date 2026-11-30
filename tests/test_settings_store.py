@@ -201,3 +201,19 @@ def test_recontact_days_or_rounds_below_one_fall_back_to_default(key, default, b
             set_setting(None, key, bad)
     finally:
         clear_cache()
+
+
+@pytest.mark.parametrize("bad", ["x", [1], None, {"a": "b"}, ["ok", 2]])
+def test_early_release_falls_back_to_empty_for_a_bad_value(bad):
+    from gtm.settings_store import DEFAULTS
+
+    assert DEFAULTS["recontact_early_release"] == []
+    clear_cache()
+    try:
+        assert setting("recontact_early_release", _FakeSettings({"recontact_early_release": bad})) == []
+        clear_cache()
+        assert setting("recontact_early_release", _FakeSettings({"recontact_early_release": ["a", "b"]})) == ["a", "b"]
+        with pytest.raises(ValueError):
+            set_setting(None, "recontact_early_release", bad)
+    finally:
+        clear_cache()

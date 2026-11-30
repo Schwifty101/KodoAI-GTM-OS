@@ -68,9 +68,9 @@ def _recontact_on(db) -> bool:
 def _released_blocklists(db, today: date) -> tuple[set[str], set[str]]:
     """Recontact on: today's blocklists minus the keys the policy releases (see gtm/recontact.py). Any read error aborts the pass."""
     days, max_rounds = setting("recontact_days", db), setting("recontact_max_rounds", db)
-    hist = fetch_all(lambda: db.table("contact_history").select("email,domain,outcome,last_sent_on,round").order("id"))  # first: it must fail before leads.round is read
+    hist = fetch_all(lambda: db.table("contact_history").select("id,email,domain,outcome,last_sent_on,round").order("id"))  # first: it must fail before leads.round is read
     sup_rows = fetch_all(lambda: db.table("suppression").select("email,domain,reason").order("id"))
-    suppressed = {k for r in sup_rows for k in row_keys(r["email"], r["domain"])} - released_keys(sup_rows, hist, today, days, max_rounds)
+    suppressed = {k for r in sup_rows for k in row_keys(r["email"], r["domain"])} - released_keys(sup_rows, hist, today, days, max_rounds, early=frozenset(setting("recontact_early_release", db)))
     statuses = ["sent", *sorted(OPEN_TOUCH_STATUSES)]
     touches: dict[str, list[dict]] = {}
     for t in fetch_all(lambda: db.table("touches").select("lead_id,status,sent_at").in_("status", statuses).order("id")):

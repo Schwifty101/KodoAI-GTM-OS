@@ -126,3 +126,5 @@ Exact column names in the Notion CSV export, the Gmail query wording, report for
 2. **Backfill dates:** use the real Notion dates where Notion has them (Batch01-03, with the Day-7 bound). Rows with no recoverable date (the sheet-sent contacts) get a placeholder `last_sent_on` of 2026-11-18 (the sheet import date), outcome `no_reply`, so they become eligible 2027-01-17 (60 days later). This is the owner's call: it relaxes the fail-closed `unknown` rule for sheet-sent rows only; `sheet-dropped` (red) rows, every reply, bounce, opt-out and do-not-contact row stay blocked.
 3. **No Gmail cross-check.** Task 7 is skipped.
 4. Remaining decisions (re-verify with Hunter from a separate allowance starting at 0; opt-out line and postal address set before the first recontact send; `recontact_on` stays off until the email strategy is decided) stay as recommended.
+
+Amended 2026-11-30: an owner-listed early release (setting `recontact_early_release`) skips the days test and the Hunter re-check for listed ledger ids only (see docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md, 5.8).

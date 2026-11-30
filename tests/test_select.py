@@ -334,3 +334,12 @@ def test_blocklists_on_any_other_read_error_raises_too(table):
     leads, touches = stack(os_lead(1))
     with pytest.raises(RuntimeError, match=table):
         blocklists(world(sup=[sup_row("a@glow.com")], leads=leads, touches=touches, boom=(table,)))
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_blocklists_early_listed_id_releases_its_keys_only_with_recontact_on(on):
+    sup = [sup_row("a@glow.com", "glow.com"), sup_row("b@young.com", "young.com")]
+    hist = [hist_row("a@glow.com", "glow.com", last=10, id="h-early"), hist_row("b@young.com", "young.com", last=10, id="h-other")]
+    db = world(on=on, sup=sup, hist=hist, settings=[("recontact_early_release", ["h-early"])])
+    suppressed, _ = blocklists(db)
+    assert suppressed == ({"b@young.com", "young.com"} if on else {"a@glow.com", "glow.com", "b@young.com", "young.com"})

@@ -306,7 +306,7 @@ def test_recontact_dry_run_builds_no_hunter_pool(monkeypatch, capsys):
 
     monkeypatch.setattr(cli, "HunterPool", lambda *a, **k: pytest.fail("built a Hunter pool"))
     monkeypatch.setattr(cli, "get_db", lambda: _ReadOnlyDb())  # a write raises
-    monkeypatch.setattr(rp, "setting", lambda key, db=None: {"recontact_days": 60, "recontact_max_rounds": 3, "recontact_hunter_allowance_credits": 0.0}[key])
+    monkeypatch.setattr(rp, "setting", lambda key, db=None: {"recontact_days": 60, "recontact_max_rounds": 3, "recontact_hunter_allowance_credits": 0.0, "recontact_early_release": []}[key])
     cli.main(["recontact", "--limit", "5"])
     out = capsys.readouterr().out
     assert "recontact dry run" in out and "nothing written" in out
@@ -321,15 +321,31 @@ def test_recontact_confirm_builds_the_pool_and_passes_the_limit(monkeypatch):
     monkeypatch.setattr(cli, "get_db", lambda: "db")
     monkeypatch.setattr(cli, "get_settings", lambda: argparse.Namespace(hunter_keys=["k1"], daily_cap=40))  # build_parser reads daily_cap
     monkeypatch.setattr(cli, "HunterPool", lambda keys, **kw: ("pool", keys))
-    monkeypatch.setattr(rp, "run_recontact", lambda *a: seen.append(a))
+    monkeypatch.setattr(rp, "run_recontact", lambda *a, **k: seen.append((a, k)))
     cli.main(["recontact", "--limit", "5", "--confirm"])
-    assert seen == [("db", ("pool", ["k1"]), 5, True, date.today())]
+    cli.main(["recontact", "--only-source-ref", "Batch03"])
+    assert seen == [(("db", ("pool", ["k1"]), 5, True, date.today()), {"only_source_ref": None}),
+                    (("db", None, None, False, date.today()), {"only_source_ref": "Batch03"})]
+
+
+def test_release_early_passes_the_source_ref_and_confirm(monkeypatch):
+    from datetime import date
+
+    import gtm.recontact_pass as rp
+
+    seen = []
+    monkeypatch.setattr(cli, "get_db", lambda: "db")
+    monkeypatch.setattr(cli, "get_settings", lambda: argparse.Namespace(hunter_keys=[], daily_cap=40))
+    monkeypatch.setattr(rp, "release_early", lambda *a: seen.append(a))
+    cli.main(["release-early", "--source-ref", "Batch03"])
+    cli.main(["release-early", "--source-ref", "Batch03", "--confirm"])
+    assert seen == [("db", "Batch03", False, date.today()), ("db", "Batch03", True, date.today())]
 
 
 def test_recontact_refusal_exits_with_the_reason(monkeypatch):
     import gtm.recontact_pass as rp
 
-    def refuse(*a):
+    def refuse(*a, **k):
         raise ValueError("--limit N (a positive number) is required with --confirm")
 
     monkeypatch.setattr(cli, "get_db", lambda: "db")

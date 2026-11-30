@@ -58,12 +58,15 @@ def _row_keys(row: dict) -> set[str]:
     return keys(row.get("email"), row.get("domain"))
 
 
-def _clear(row: dict, today: date, days: int, max_rounds: int) -> bool:
-    rnd = _round(row)
-    return _in(row.get("outcome"), CLEAR_OUTCOMES) and _old_enough(_day(row.get("last_sent_on")), today, days) and rnd is not None and rnd < max_rounds
+def _clear(row: dict, today: date, days: int, max_rounds: int, early: frozenset = frozenset()) -> bool:
+    """`early`: owner-listed ledger ids that skip the days test only (Touch 1 design 5.8). They still need a parseable date,
+    a clear outcome and a round below the cap."""
+    rnd, last = _round(row), _day(row.get("last_sent_on"))
+    old = (row.get("id") in early and last is not None) or _old_enough(last, today, days)
+    return _in(row.get("outcome"), CLEAR_OUTCOMES) and old and rnd is not None and rnd < max_rounds
 
 
-def released_keys(sup: list[dict], hist: list[dict], today: date, days: int, max_rounds: int) -> set[str]:
+def released_keys(sup: list[dict], hist: list[dict], today: date, days: int, max_rounds: int, *, early: frozenset = frozenset()) -> set[str]:
     """Suppression keys (emails and domains) that may be approached again.
 
     Keys of clear ledger rows, minus the keys of every non-clear row, minus every permanent key. A clear row that carries a
@@ -74,16 +77,16 @@ def released_keys(sup: list[dict], hist: list[dict], today: date, days: int, max
     other: set[str] = set()
     for h in hist:
         ks = _row_keys(h)
-        (clear if _clear(h, today, days, max_rounds) and not ks & permanent else other).update(ks)
+        (clear if _clear(h, today, days, max_rounds, early) and not ks & permanent else other).update(ks)
     return clear - other - permanent
 
 
-def clear_rows(sup: list[dict], hist: list[dict], today: date, days: int, max_rounds: int) -> list[dict]:
+def clear_rows(sup: list[dict], hist: list[dict], today: date, days: int, max_rounds: int, *, early: frozenset = frozenset()) -> list[dict]:
     """Ledger rows that are recontact candidates: every key released. Input order kept.
 
     A row with a non-clear outcome, date or round, or a permanent key, has its keys in the removed set, so it never passes.
     """
-    released = released_keys(sup, hist, today, days, max_rounds)
+    released = released_keys(sup, hist, today, days, max_rounds, early=early)
     return [h for h in hist if (ks := _row_keys(h)) and ks <= released]
 
 

@@ -5,7 +5,7 @@ from typing import Any
 
 from gtm.db import get_db
 
-DEFAULTS: dict[str, bool | int | float | str | dict] = {
+DEFAULTS: dict[str, bool | int | float | str | dict | list] = {
     "monthly_budget_pkr": 25000, "pkr_per_usd": 276, "weekly_target": 200,
     "allow_paid_gemini": False, "paid_gemini_monthly_cap_usd": 0.0,
     "credit_end_date": "2027-02-09", "credit_balance_usd": 298.0, "credit_balance_as_of": "2026-11-12",
@@ -33,6 +33,8 @@ DEFAULTS: dict[str, bool | int | float | str | dict] = {
     "autopilot_target": 100, "batch_base": {"3": 32},
     # Plan 9: recontact policy. days and max_rounds below 1 fall back to the default (see _ok); allowance 0 = no Hunter spend
     "recontact_on": False, "recontact_days": 60, "recontact_max_rounds": 3, "recontact_hunter_allowance_credits": 0.0,
+    # Touch 1 design 5.8: contact_history ids the owner released early (skip the days test and the Hunter re-check). CLI only, not in the web UI
+    "recontact_early_release": [],
 }
 TTL = 60
 _cache: dict[str, tuple[float, Any]] = {}
@@ -55,6 +57,8 @@ def _ok(key: str, v: Any) -> bool:
             return isinstance(v, str) and bool(date.fromisoformat(v))
         except ValueError:
             return False
+    if key == "recontact_early_release":
+        return isinstance(v, list) and all(isinstance(x, str) for x in v)
     if key == "scrape_provider":
         return v in ("apify", "serper")
     return isinstance(v, type(d))
