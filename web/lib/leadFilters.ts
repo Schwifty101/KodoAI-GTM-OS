@@ -32,7 +32,9 @@ export const shortDateTime = (iso: string | null | undefined): string => {
 
 // Leads page filters
 
-export type LeadTab = "ready" | "all";
+export type LeadTab = "ready" | "all" | "rejected";
+/** The tabs in display order. */
+export const LEAD_TABS: readonly LeadTab[] = ["ready", "all", "rejected"];
 export type LeadSort = "created_at" | "name" | "review_count";
 export type LeadFilters = {
   q: string; groups: string[]; batch: string; state: string; hasEmail: boolean; sort: LeadSort; run: string; city: string; vector: string;
@@ -43,19 +45,22 @@ export const SORTS: { value: LeadSort; label: string }[] = [
 ];
 
 export type Op =
-  | { op: "eq"; col: string; value: string | number | boolean }
+  | { op: "eq" | "neq"; col: string; value: string | number | boolean }
   | { op: "in"; col: string; value: string[] }
   | { op: "ilike"; col: string; value: string }
   | { op: "notnull" | "isnull"; col: string };
 
 /**
  * The database filters for a tab and the filter bar. Ready to draft = status enriched, signalled or selected, with an owner email that is verified
- * (the tab fixes those, so chips and the email toggle do not apply there). Every column already exists on leads.
+ * (the tab fixes those, so chips and the email toggle do not apply there). Rejected = status rejected only (no chips, no email toggle); All leads
+ * leaves rejected leads out, so they live on their own tab. Every column already exists on leads.
  */
 export function leadOps(f: LeadFilters, tab: LeadTab): Op[] {
   const ops: Op[] = [];
   if (tab === "ready") ops.push({ op: "in", col: "status", value: statusesOf("ready") }, { op: "notnull", col: "owner_email" }, { op: "eq", col: "email_verified", value: true });
+  else if (tab === "rejected") ops.push({ op: "eq", col: "status", value: "rejected" });
   else {
+    ops.push({ op: "neq", col: "status", value: "rejected" });
     const statuses = f.groups.flatMap(statusesOf);
     if (statuses.length) ops.push({ op: "in", col: "status", value: statuses });
   }
@@ -72,12 +77,12 @@ export function leadOps(f: LeadFilters, tab: LeadTab): Op[] {
 
 /** The query methods applyOps uses. The Supabase builder has them and returns itself. */
 type Chain = {
-  eq(col: string, v: string | number | boolean): Chain; in(col: string, v: string[]): Chain; ilike(col: string, v: string): Chain;
+  eq(col: string, v: string | number | boolean): Chain; neq(col: string, v: string | number | boolean): Chain; in(col: string, v: string[]): Chain; ilike(col: string, v: string): Chain;
   not(col: string, op: string, v: null): Chain; is(col: string, v: null): Chain;
 };
 /** Put leadOps filters on a Supabase query (a row query or a count query alike). Typed loosely on purpose: the builder's own generics are too deep to chain through a helper. */
 export function applyOps<Q>(query: Q, ops: Op[]): Q {
-  const q = ops.reduce((acc, o) => (o.op === "eq" ? acc.eq(o.col, o.value) : o.op === "in" ? acc.in(o.col, o.value) : o.op === "ilike" ? acc.ilike(o.col, o.value) : o.op === "notnull" ? acc.not(o.col, "is", null) : acc.is(o.col, null)), query as unknown as Chain);
+  const q = ops.reduce((acc, o) => (o.op === "eq" ? acc.eq(o.col, o.value) : o.op === "neq" ? acc.neq(o.col, o.value) : o.op === "in" ? acc.in(o.col, o.value) : o.op === "ilike" ? acc.ilike(o.col, o.value) : o.op === "notnull" ? acc.not(o.col, "is", null) : acc.is(o.col, null)), query as unknown as Chain);
   return q as unknown as Q;
 }
 

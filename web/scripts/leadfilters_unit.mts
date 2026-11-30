@@ -5,10 +5,11 @@ import { createClient } from "@supabase/supabase-js";
 import {
   NO_FILTERS, applyOps, SORTS, approveAllConfirm, approveAllLabel, batchHeading, batchLabel, batchOptions, dayMonth, groupByBatch, hasActiveFilters,
   leadOps, leadOrder, leadsSummary, outcomeWord, plural, reviewHeading, reviewSummary, runLabel, runNumbers, runOptions, shortDate,
-  shortDateTime, signalSource, skipConfirm, touchName, vectorWord, whyView, type LeadFilters,
+  shortDateTime, signalSource, skipConfirm, touchName, vectorWord, whyView, LEAD_TABS, type LeadFilters, type LeadTab, type Op,
 } from "../lib/leadFilters";
 
 const F = (p: Partial<LeadFilters> = {}): LeadFilters => ({ ...NO_FILTERS, ...p });
+const NR: Op = { op: "neq", col: "status", value: "rejected" }; // All leads never shows rejected leads: they have their own tab
 
 // leadOps: the Ready to draft tab fixes status, email and verification; chips and the email toggle are not needed there
 assert.deepEqual(leadOps(F(), "ready"), [
@@ -17,38 +18,47 @@ assert.deepEqual(leadOps(F(), "ready"), [
   { op: "eq", col: "email_verified", value: true },
 ], "ready tab: status group, owner email present, email verified");
 assert.deepEqual(leadOps(F({ groups: ["replied"], hasEmail: true }), "ready"), leadOps(F(), "ready"), "ready tab ignores chips and the email toggle");
-assert.deepEqual(leadOps(F(), "all"), [], "all tab with no filters adds nothing");
+assert.deepEqual(leadOps(F(), "all"), [NR], "all tab with no filters only leaves rejected leads out");
+
+// Rejected tab: only rejected leads, same shared filters, no chips and no email toggle
+const RJ: Op = { op: "eq", col: "status", value: "rejected" };
+assert.deepEqual(leadOps(F(), "rejected"), [RJ], "rejected tab: only rejected leads");
+assert.deepEqual(leadOps(F({ groups: ["ready"], hasEmail: true }), "rejected"), [RJ], "rejected tab ignores chips and the email toggle");
+assert.deepEqual(leadOps(F({ q: " glow ", state: "TX" }), "rejected"), [RJ, { op: "ilike", col: "name", value: "%glow%" }, { op: "ilike", col: "state", value: "%TX%" }], "search and state apply on the rejected tab");
+assert.ok(!leadOps(F(), "ready").some((o) => o.op === "neq" || (o.op === "eq" && o.value === "rejected")), "ready tab does not mention rejected");
+assert.deepEqual([...LEAD_TABS], ["ready", "all", "rejected"] satisfies LeadTab[], "three tabs in display order");
 
 // chips
-assert.deepEqual(leadOps(F({ groups: ["ready", "replied"] }), "all"), [{ op: "in", col: "status", value: ["enriched", "signalled", "selected", "replied", "booked"] }], "chips join their statuses");
-assert.deepEqual(leadOps(F({ groups: ["processing"] }), "all"), [{ op: "in", col: "status", value: ["scraped", "cleaned"] }], "one chip");
-assert.deepEqual(leadOps(F({ groups: ["nonsense"] }), "all"), [], "an unknown chip adds nothing");
+assert.deepEqual(leadOps(F({ groups: ["ready", "replied"] }), "all"), [NR, { op: "in", col: "status", value: ["enriched", "signalled", "selected", "replied", "booked"] }], "chips join their statuses");
+assert.deepEqual(leadOps(F({ groups: ["processing"] }), "all"), [NR, { op: "in", col: "status", value: ["scraped", "cleaned"] }], "one chip");
+assert.deepEqual(leadOps(F({ groups: ["nonsense"] }), "all"), [NR], "an unknown chip adds nothing");
 
 // text, batch, state, run, city, vector, email
-assert.deepEqual(leadOps(F({ q: "  Glow  " }), "all"), [{ op: "ilike", col: "name", value: "%Glow%" }], "name search is trimmed and wrapped");
-assert.deepEqual(leadOps(F({ q: "   " }), "all"), [], "blank name search adds nothing");
-assert.deepEqual(leadOps(F({ batch: "3" }), "all"), [{ op: "eq", col: "batch_no", value: 3 }], "outreach batch number is numeric");
-assert.deepEqual(leadOps(F({ batch: "none" }), "all"), [{ op: "isnull", col: "batch_no" }], "not in a batch yet");
-assert.deepEqual(leadOps(F({ batch: "abc" }), "all"), [], "a bad batch value adds nothing");
-assert.deepEqual(leadOps(F({ state: " tx " }), "all"), [{ op: "ilike", col: "state", value: "%tx%" }], "state is a trimmed contains match, as before");
-assert.deepEqual(leadOps(F({ city: "Katy" }), "all"), [{ op: "ilike", col: "city", value: "%Katy%" }], "city contains match");
-assert.deepEqual(leadOps(F({ vector: "capacity" }), "all"), [{ op: "eq", col: "vector", value: "capacity" }], "vector exact");
-assert.deepEqual(leadOps(F({ vector: "made_up" }), "all"), [], "an unknown vector adds nothing");
-assert.deepEqual(leadOps(F({ run: "run-id-1" }), "all"), [{ op: "eq", col: "batch_id", value: "run-id-1" }], "scrape run is the old batch_id");
-assert.deepEqual(leadOps(F({ hasEmail: true }), "all"), [{ op: "notnull", col: "owner_email" }], "has email on the all tab");
+assert.deepEqual(leadOps(F({ q: "  Glow  " }), "all"), [NR, { op: "ilike", col: "name", value: "%Glow%" }], "name search is trimmed and wrapped");
+assert.deepEqual(leadOps(F({ q: "   " }), "all"), [NR], "blank name search adds nothing");
+assert.deepEqual(leadOps(F({ batch: "3" }), "all"), [NR, { op: "eq", col: "batch_no", value: 3 }], "outreach batch number is numeric");
+assert.deepEqual(leadOps(F({ batch: "none" }), "all"), [NR, { op: "isnull", col: "batch_no" }], "not in a batch yet");
+assert.deepEqual(leadOps(F({ batch: "abc" }), "all"), [NR], "a bad batch value adds nothing");
+assert.deepEqual(leadOps(F({ state: " tx " }), "all"), [NR, { op: "ilike", col: "state", value: "%tx%" }], "state is a trimmed contains match, as before");
+assert.deepEqual(leadOps(F({ city: "Katy" }), "all"), [NR, { op: "ilike", col: "city", value: "%Katy%" }], "city contains match");
+assert.deepEqual(leadOps(F({ vector: "capacity" }), "all"), [NR, { op: "eq", col: "vector", value: "capacity" }], "vector exact");
+assert.deepEqual(leadOps(F({ vector: "made_up" }), "all"), [NR], "an unknown vector adds nothing");
+assert.deepEqual(leadOps(F({ run: "run-id-1" }), "all"), [NR, { op: "eq", col: "batch_id", value: "run-id-1" }], "scrape run is the old batch_id");
+assert.deepEqual(leadOps(F({ hasEmail: true }), "all"), [NR, { op: "notnull", col: "owner_email" }], "has email on the all tab");
 assert.deepEqual(leadOps(F({ q: "a", batch: "4", state: "TX", hasEmail: true }), "all"), [
-  { op: "ilike", col: "name", value: "%a%" }, { op: "eq", col: "batch_no", value: 4 }, { op: "ilike", col: "state", value: "%TX%" }, { op: "notnull", col: "owner_email" },
+  NR, { op: "ilike", col: "name", value: "%a%" }, { op: "eq", col: "batch_no", value: 4 }, { op: "ilike", col: "state", value: "%TX%" }, { op: "notnull", col: "owner_email" },
 ], "filters combine in a fixed order");
 assert.deepEqual(leadOps(F({ q: "a" }), "ready").slice(3), [{ op: "ilike", col: "name", value: "%a%" }], "the shared filters also apply on the ready tab");
 
 // applyOps puts those operations on a real Supabase query; a stub fetch records the request, so no network and no key are used
 const seen: string[] = [];
 const stub = createClient("http://localhost:54321", "stub-key", { global: { fetch: async (url: string | URL | Request) => { seen.push(decodeURIComponent(String(url))); return new Response("[]", { headers: { "content-range": "*/0" } }); } } });
-const queryFor = async (f: LeadFilters, tab: "ready" | "all") => { await applyOps(stub.from("leads").select("id", { count: "exact", head: true }), leadOps(f, tab)); return seen[seen.length - 1].split("/rest/v1/leads?")[1]; };
+const queryFor = async (f: LeadFilters, tab: LeadTab) => { await applyOps(stub.from("leads").select("id", { count: "exact", head: true }), leadOps(f, tab)); return seen[seen.length - 1].split("/rest/v1/leads?")[1]; };
 assert.equal(await queryFor(F(), "ready"), "select=id&status=in.(enriched,signalled,selected)&owner_email=not.is.null&email_verified=eq.true", "ready tab query string");
-assert.equal(await queryFor(F(), "all"), "select=id", "all tab with no filters is unfiltered");
-assert.equal(await queryFor(F({ groups: ["outreach"], q: "glow", batch: "none", hasEmail: true }), "all"), "select=id&status=in.(drafted,sent)&name=ilike.%glow%&batch_no=is.null&owner_email=not.is.null", "all tab query string with chips, name, no batch and email");
-assert.equal(await queryFor(F({ batch: "3", state: "tx", city: "Katy", vector: "capacity", run: "run-1" }), "all"), "select=id&batch_no=eq.3&state=ilike.%tx%&city=ilike.%Katy%&vector=eq.capacity&batch_id=eq.run-1", "all tab query string with batch, state, city, angle and run");
+assert.equal(await queryFor(F(), "all"), "select=id&status=neq.rejected", "all tab with no filters leaves rejected leads out");
+assert.equal(await queryFor(F({ state: "tx" }), "rejected"), "select=id&status=eq.rejected&state=ilike.%tx%", "rejected tab query string");
+assert.equal(await queryFor(F({ groups: ["outreach"], q: "glow", batch: "none", hasEmail: true }), "all"), "select=id&status=neq.rejected&status=in.(drafted,sent)&name=ilike.%glow%&batch_no=is.null&owner_email=not.is.null", "all tab query string with chips, name, no batch and email");
+assert.equal(await queryFor(F({ batch: "3", state: "tx", city: "Katy", vector: "capacity", run: "run-1" }), "all"), "select=id&status=neq.rejected&batch_no=eq.3&state=ilike.%tx%&city=ilike.%Katy%&vector=eq.capacity&batch_id=eq.run-1", "all tab query string with batch, state, city, angle and run");
 
 // sort
 assert.deepEqual(leadOrder(F()), { col: "created_at", ascending: false }, "newest first");
