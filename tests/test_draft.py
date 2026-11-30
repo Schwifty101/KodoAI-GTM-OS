@@ -1,75 +1,102 @@
+import re
 from datetime import date, timedelta
-from pathlib import Path
 
 import pytest
 
 from gtm.config import Settings
 from gtm.db import get_db
-from gtm.draft import APPROVED_CLIENTS, build_followup, check_draft, check_subject, strip_footer,draft_touch1, footer, run_draft, run_followups, touch_date
+from gtm.draft import build_followup, check_draft, check_subject, strip_footer,draft_touch1, footer, run_draft, run_followups, touch_date
 from gtm.mailboxes import assign_mailbox
 from gtm.scrape import new_batch, place_to_lead
 
-GOOD = """Dana,
+STORY = """Dana,
 
-I'm Soban, founder of KodoAI. We've worked with Rolls-Royce, Saudi Aramco and Patagonia.
+I'm Soban, founder of KodoAI. I once asked a clinic about a treatment and got a call back more than a month later. I'd lost interest by then.
 
-Glow Med Spa is hiring a front desk coordinator. Booking still runs through phone calls and Instagram DMs.
+I build custom AI systems that answer new inquiries fast, including after hours.
 
-We build custom AI systems around keeping rising booking and follow-up volume from becoming more front-desk work.
-
-Is reducing the workload attached to that hire something you're actively working on this quarter?
+Is getting inquiries to a booking something you're working on right now?
 
 Soban | Founder, KodoAI"""
-OPTIONAL = " I think we could take repetitive booking follow-up off that person's plate."
+BUILDER = """Dana,
 
+I'm Soban, founder of KodoAI. I build custom AI systems. One runs inquiries and intake for a firm and is in use there.
 
-def test_good_touch_1_passes():
-    assert check_draft(GOOD, 1) == []
+I build around the handoff between an inquiry landing and someone booking.
+
+Is that something you're working on right now?
+
+Soban | Founder, KodoAI"""
+GOOD = STORY  # alias for tests/test_redraft.py and test_draftcheck.py; removed when Tasks 4 and 5 rewrite the model-path tests
+OPTIONAL = " I think we could take repetitive inquiry follow-up off your front desk and keep every new lead warm until someone books."
+GOODBYE = "Dana,\n\nI'll stop writing after this one. Is getting inquiries to a booking worth revisiting later, or should I close it out?\n\nSoban"
 
 
 def words(t):
     return len(t.split())
 
 
-def test_the_good_fixture_is_inside_the_word_and_sentence_limits():
-    assert 45 <= words(GOOD) <= 70
+def test_story_and_builder_pass():
+    assert check_draft(STORY, 1) == [] and check_draft(BUILDER, 1) == []
+
+
+def test_both_openers_are_inside_the_word_and_sentence_limits():
+    for t in (STORY, BUILDER):
+        assert 45 <= words(t) <= 70
+        assert 5 <= len(re.split(r"(?<=[.?!])\s+", " ".join(t.split("\n\n")[1:-1]))) <= 8
+
+
+def test_old_credibility_line_is_flagged():
+    old = STORY.replace("founder of KodoAI.", "founder of KodoAI. We've worked with Rolls-Royce, Saudi Aramco and Patagonia.", 1)
+    got = check_draft(old, 1)
+    assert "past_work_claim" in got
+    assert not {"missing_credibility", "client_count", "unapproved_client", "credibility_repeated"} & set(got)
+
+
+@pytest.mark.parametrize("touch_no", [2, 3])
+@pytest.mark.parametrize("phrase", ["we work with", "worked with", "our clients", "Patagonia"])
+def test_past_work_claim_is_checked_in_touch_2_and_3(phrase, touch_no):
+    t = build_followup(touch_no, "Dana", "Glow Med Spa", OBJ).replace("Dana,\n\n", f"Dana,\n\nI mention {phrase} here.\n\n")
+    assert "past_work_claim" in check_draft(t, touch_no)
+
+
+@pytest.mark.parametrize("quote", ["\u2019", "\u2018"])
+def test_curly_apostrophe_past_work_claim_is_flagged(quote):
+    assert "past_work_claim" in check_draft(STORY.replace("I build custom", f"We{quote}ve worked with Acme. I build custom"), 1)
+
+
+def test_touch_3_goodbye_passes_check():
+    assert check_draft(GOODBYE, 3) == []
 
 
 def test_touch_1_over_70_words_fails():
-    assert "too_long" in check_draft(GOOD.replace("work.\n", "work." + OPTIONAL + "\n"), 1)
+    assert "too_long" in check_draft(STORY.replace("hours.\n", "hours." + OPTIONAL + "\n"), 1)
 
 
 def test_touch_1_under_45_words_fails():
-    short = "Dana,\n\nI'm Soban, founder of KodoAI. We've worked with Rolls-Royce and Patagonia.\n\nIs that something you're working on?\n\nSoban | Founder, KodoAI"
+    short = "Dana,\n\nI'm Soban, founder of KodoAI. I build custom AI systems.\n\nIs that something you're working on?\n\nSoban | Founder, KodoAI"
     assert "too_short" in check_draft(short, 1)
 
 
 @pytest.mark.parametrize("bad,problem", [
-    (GOOD.replace("front desk coordinator.", "front desk coordinator — again."), "em_dash"),
-    (GOOD.replace("work.\n", "work. Why wait?\n"), "not_one_question"),
-    (GOOD.replace("Booking still", "I wanted to reach out. Booking still"), "banned_phrase"),
-    (GOOD.replace("custom AI systems", "seamless AI systems"), "banned_phrase"),
-    (GOOD.replace("Patagonia", "Pfizer"), "unapproved_client"),
-    (GOOD.replace("Rolls-Royce, Saudi Aramco and Patagonia", "Rolls-Royce"), "client_count"),
-    (GOOD.replace("We've worked with", "Our customers include"), "client_phrasing"),
-    (GOOD.replace("We've worked with", "Through Bluegile we've worked with"), "bluegile"),
-    (GOOD.replace("this quarter?", "this quarter, or not right now?"), "soft_opt_out"),
-    (GOOD.replace("front desk coordinator", "3 front desk coordinators"), "number"),
-    (GOOD.replace("Is reducing", "Can we set up a demo? Is reducing"), "offer"),
-    (GOOD.replace("Dana,\n\n", ""), "missing_greeting"),
-    (GOOD.replace("\n\nGlow", " Glow").replace("\n\nWe build", " We build").replace("\n\nIs reducing", " Is reducing"), "paragraphs"),
+    (STORY.replace("after hours.", "after hours — always."), "em_dash"),
+    (STORY.replace("by then.", "by then. Why wait?"), "not_one_question"),
+    (STORY.replace("I once asked", "I wanted to reach out. I once asked"), "banned_phrase"),
+    (STORY.replace("custom AI systems", "seamless AI systems"), "banned_phrase"),
+    (STORY.replace("I build custom", "Our customers include big names. I build custom"), "client_phrasing"),
+    (STORY.replace("I build custom", "Through Bluegile I build custom"), "bluegile"),
+    (STORY.replace("right now?", "right now, or not right now?"), "soft_opt_out"),
+    (STORY.replace("a month later", "30 days later"), "number"),
+    (STORY.replace("Is getting", "Can we set up a demo? Is getting"), "offer"),
+    (STORY.replace("Dana,\n\n", ""), "missing_greeting"),
+    (STORY.replace("\n\nI build", " I build").replace("\n\nIs getting", " Is getting"), "paragraphs"),
 ])
 def test_touch_1_rule_violations_are_flagged(bad, problem):
     assert problem in check_draft(bad, 1)
 
 
 def test_touch_1_must_end_on_the_question():
-    assert "not_one_question" in check_draft(GOOD.replace("Is reducing the workload attached to that hire something you're actively working on this quarter?", "Is that active this quarter? We build things."), 1)
-
-
-def test_approved_clients_are_pinned_to_the_master_prompt():
-    text = Path("MedSpa/Med-Spa-Touch-1-Research-Master-Prompt.md").read_text()
-    assert all(c in text for c in APPROVED_CLIENTS) and "Rolls-Royce" in APPROVED_CLIENTS and "Patreon" not in APPROVED_CLIENTS
+    assert "not_one_question" in check_draft(STORY.replace("Is getting inquiries to a booking something you're working on right now?", "Is that active right now? We build things."), 1)
 
 
 OBJ = "easier phone and DM booking"
@@ -123,7 +150,7 @@ LEAD = {"name": "Glow Med Spa", "owner_name": "Dana W", "vector": "capacity", "s
 
 
 def test_draft_touch_1_retries_with_the_problems_and_returns_the_clean_draft():
-    bad = {"subject": "Glow Med Spa / booking", "body": GOOD.replace("front desk", "front desk —"), "objective": OBJ}
+    bad = {"subject": "Glow Med Spa / booking", "body": GOOD.replace("after hours", "after hours —"), "objective": OBJ}
     good = {"subject": "Glow Med Spa / booking handoff", "body": GOOD, "objective": OBJ}
     llm = llm_returning(bad, good)
     assert draft_touch1(llm, LEAD) == {**good, "problems": []}

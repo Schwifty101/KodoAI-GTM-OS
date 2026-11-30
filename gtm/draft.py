@@ -15,9 +15,10 @@ from gtm.costs import spend_context
 from gtm.status import Status
 
 SYSTEM = (Path(__file__).parent / "data" / "draft_prompt.md").read_text()
-# Names Soban's team may cite: MedSpa Touch-1 prompt section 8b. Re-read the portfolio before each batch.
-APPROVED_CLIENTS = ["Rolls-Royce", "Saudi Aramco", "Patagonia", "Almarai", "Repligen", "Saudi Investment Bank", "MagPaiAnalytics", "TalisAI",
-                    "Art of Education", "Kbean", "OrderCircle", "AirTrail"]
+# The old named-client list (MedSpa Touch-1 prompt 8b, removed 2026-11-30): never state past work or clients unless the owner confirms it in the rules file.
+BLOCKED_NAMES = ["Rolls-Royce", "Saudi Aramco", "Patagonia", "Almarai", "Repligen", "Saudi Investment Bank", "MagPaiAnalytics", "TalisAI",
+                 "Art of Education", "Kbean", "OrderCircle", "AirTrail"]
+PAST_WORK = re.compile(r"we've worked with|we work with|worked with|our clients|clients like|customers like")
 BANNED = ["i wanted to reach out", "i hope this finds you well", "touch base", "circle back", "quick question", "reach out", "synergy", "leverage",
           "best-in-class", "cutting-edge", "game-changing", "unlock", "empower", "seamless", "turnkey", "pain points"]
 OFFER = re.compile(r"\b(demo|meeting|free trial|trial|audit|calendar|schedule a|book a (call|time)|15[- ]minute|quick call|hop on a call)\b", re.I)
@@ -60,13 +61,13 @@ def check_draft(text: str, touch_no: int = 1) -> list[str]:
     if n > hi:
         problems.append("too_long")
     if touch_no == 1 and len(body) < 3:
-        problems.append("paragraphs")  # credibility line, observation + offer, question: never one block
+        problems.append("paragraphs")  # intro, offer line, question: never one block
     sentences = [s for s in re.split(r"(?<=[.?!])\s+", body_text) if s]
     if touch_no == 1 and not 5 <= len(sentences) <= 8:
         problems.append("sentence_count")
     if body_text.count("?") != 1 or not sentences or not sentences[-1].endswith("?"):
         problems.append("not_one_question")
-    low = text.lower()
+    low = text.lower().replace("\u2019", "'").replace("\u2018", "'")  # curly apostrophes must not hide a past-work claim
     if "—" in text:
         problems.append("em_dash")
     if any(b in low for b in BANNED) or re.search(r"\bsolutions?\b", low):
@@ -79,20 +80,10 @@ def check_draft(text: str, touch_no: int = 1) -> list[str]:
         problems.append("bluegile")
     if re.search(r"our customers|trusted by|clients include|customers include", low):
         problems.append("client_phrasing")
-    if touch_no == 1:
-        m = re.search(r"We've worked with ([^.]+)\.", text)
-        if not m or "I'm Soban, founder of KodoAI." not in text:
-            problems.append("missing_credibility")
-        else:
-            names = [x.strip() for x in re.split(r",\s*(?:and\s+)?|\s+and\s+", m.group(1)) if x.strip()]
-            if not 2 <= len(names) <= 3:
-                problems.append("client_count")
-            if any(x not in APPROVED_CLIENTS for x in names):
-                problems.append("unapproved_client")
-        if sentences and SOFT_OUT.search(sentences[-1]):
-            problems.append("soft_opt_out")
-    elif "we've worked with" in low:
-        problems.append("credibility_repeated")
+    if PAST_WORK.search(low) or any(n.lower() in low for n in BLOCKED_NAMES):
+        problems.append("past_work_claim")  # any touch: no claim about past work or clients
+    if touch_no == 1 and sentences and SOFT_OUT.search(sentences[-1]):
+        problems.append("soft_opt_out")
     return problems
 
 
