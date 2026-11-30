@@ -34,11 +34,13 @@ Record exact employee and location counts when available. Never estimate them. M
 
 ## Early-stage market strategy
 
-Soban says he does not have real clients from which to derive this campaign's demand assumptions. Do not require a KodoAI client, case study, or prior buyer-confirmed example before qualifying outreach. KodoAI itself has no med-spa clients; the named enterprise clients are credibility, not demand proof or med-spa experience.
+Soban says he does not have real clients from which to derive this campaign's demand assumptions. Do not require a KodoAI client, case study, or prior buyer-confirmed example before qualifying outreach. KodoAI itself has no med-spa clients.
 
 His approach is to investigate workflows other providers are already serving, then test a relevant KodoAI offering. Use actual, sourced category evidence to guide market and capability selection. Keep it separate from the individual prospect's unknown internal priorities.
 
 Rob's [Waves, dams, and rivers](https://thephysicsofstartups.substack.com/p/waves-dams-and-rivers) provides context for this strategy. The current writing rules distinguish market evidence from proof about one account.
+
+Truth rule (November 30, 2026): no email makes a claim about past work, clients, customers or results unless the owner confirmed it in writing in `KodoAI-Cold-Outreach-Writing-Rules.md`, which keeps the list of confirmed facts. There is no named-client credibility line.
 
 Missing online signals are expected. Preserve the relevance-led fallback whenever its full observed-handoff and fit gate survives.
 
@@ -82,25 +84,25 @@ Do not use static booking parity, menu overlap, shaming or competitor activity a
 
 ## Writing and sequence
 
-Use US English, simple conversational language, no em dashes, no generic compliments, fake familiarity or jargon. Use “We build custom AI systems...” for KodoAI's capability, while Soban's introduction can use “I'm.”
+Use US English, simple conversational language, no em dashes, no generic compliments, fake familiarity or jargon. Describe the capability in the first person as the two fixed openers do (“I build custom AI systems...”), and introduce Soban as “I'm Soban, founder of KodoAI.”
 
 | Touch | Current approved behavior |
 |---|---|
-| Touch 1, Day 0 | 45–70 words excluding subject and 5 to 8 sentences in the body; introduction and credibility → signal → handoff → how we can help → one priority question. Relevance-led drops the signal sentence. |
+| Touch 1, Day 0 | One of two fixed openers (story or builder) in `KodoAI-Cold-Outreach-Writing-Rules.md`; 45–70 words excluding subject and 5 to 8 sentences in the body; introduction and a confirmed fact → how I help → one priority question. The signal and handoff stay private call prep and are not stated. |
 | Touch 2, Day 3 | Same-thread bump; 10–35 words excluding greeting/signature; repeat only the exact objective from Touch 1 and end with one question. |
-| Touch 3, Day 7 | Same-thread partner-fit framing and one priority question about the original objective; 15–40 words excluding greeting/signature; no new prospect claim, number or offer. |
+| Touch 3, Day 7 | Same-thread plain goodbye and one question about the original objective; 15–40 words excluding greeting/signature; no new prospect claim, number or offer. |
 
-Touch 1 offers no meeting, call, trial or asset and includes no modeled results or financial figures. Its relevance-led closing question has no soft opt-out. Touch 2 explicitly permits “or is it not a priority?” This difference is intentional across touches, not a reason to add that phrase to Touch 1.
+Touch 1 offers no meeting, call, trial or asset and includes no modeled results or financial figures. Its closing question has no soft opt-out. Touch 2 explicitly permits “or is it not a priority?” This difference is intentional across touches, not a reason to add that phrase to Touch 1.
 
-Follow-ups carry no planning model, number, new research, proof point, diagnosis, competitor comparison, trial, audit, asset, call, meeting or walkthrough. Touch 3 may add one honest partner-fit line; it does not add a new benefit argument. Do not re-research just to write a follow-up. The approved sequence has no Touch 4. Every email ends with exactly one question.
+Follow-ups carry no planning model, number, new research, proof point, diagnosis, competitor comparison, trial, audit, asset, call, meeting or walkthrough. Touch 3 is a plain goodbye; it adds no new benefit argument. Do not re-research just to write a follow-up. The approved sequence has no Touch 4. Every email ends with exactly one question.
 
-### Touch 1 five rules and credibility
+### Touch 1 five rules and the truth rule
 
-Touch 1 follows Soban's five rules: (1) 5 to 8 sentences, max; (2) lead with who you are and why you're worth talking to; (3) personalize, but stay on topic; (4) explain in 1-2 sentences how you think you can help; (5) write like a founder, not an AE. Order: “I'm Soban, founder of KodoAI.” plus one sentence naming clients, then the signal and handoff, then how we can help, then one question. The 45 to 70 word limit applies (greeting and signature included); five short sentences is the practical shape.
+Touch 1 follows Soban's five rules: (1) 5 to 8 sentences, max; (2) lead with who you are and why you're worth talking to; (3) personalize, but stay on topic; (4) explain in 1-2 sentences how you think you can help; (5) write like a founder, not an AE. The two fixed openers apply them: “I'm Soban, founder of KodoAI.” plus one confirmed fact, then how I help, then one question. The 45 to 70 word limit applies (greeting and signature included). The openers state no fact about the prospect; the signal and handoff stay private call prep.
 
-Credibility: Touch 1 does not mention Bluegile. It says “We've worked with Rolls-Royce, Saudi Aramco and Patagonia” (two or three names), each backed by a case study on Bluegile's portfolio, which is an internal source only. Never imply a med-spa client, a named company using KodoAI, results, or logo-only brands (Patreon, Nutrabolt, Jazzcash) without Soban's confirmation for that send. The approved list and full limits are in the Touch 1 prompt, section 8b.
+Credibility: there is no named-client line. Touch 1 does not mention Bluegile. Never imply a med-spa client, a named company using KodoAI, or results. Only the confirmed facts in `KodoAI-Cold-Outreach-Writing-Rules.md` may be stated about Soban.
 
-These are KodoAI's approved choices. Rob's supplied article supports a three-day email bump; it does not establish KodoAI's exact objective-question bump, partner-fit Touch 3, cadence limit or word counts.
+These are KodoAI's approved choices. Rob's supplied article supports a three-day email bump; it does not establish KodoAI's exact objective-question bump, plain-goodbye Touch 3, cadence limit or word counts.
 
 ## Execution and records
 
@@ -121,22 +123,20 @@ Replies, bounces, opt-outs, auto-replies or later manual messages stop the sched
 - Relevance-led outreach is a standing fallback when no current online signal is observed; the full observed-handoff gate still applies.
 - A client case is not required before outreach. Market evidence can justify testing an offer, while the buyer's internal priority stays unconfirmed until the buyer supplies evidence.
 - Use “prospect relevance case” for the public-research analysis.
-- Touch 3 uses this template:
+- Touch 3 uses this template (replaced November 30, 2026; the earlier partner-fit line implied a selectivity that did not exist):
 
 ```text
 [Name],
 
-We're choosing med-spa partners who are ready to make [objective tested in Touch 1] a priority this quarter.
-
-Is that where [Company] is right now?
+I'll stop writing after this one. Is [objective tested in Touch 1] worth revisiting later, or should I close it out?
 
 Soban
 ```
 
-- Selectivity is tied to readiness to prioritize the work. Do not imply existing clients, limited slots or a quarterly capacity constraint. A “select partners each quarter” availability claim requires confirmation of a real policy.
+- Touch 3 claims no selectivity or readiness criterion. Do not imply existing clients, limited slots or a quarterly capacity constraint.
 - The priority-first CTA, word limits, Day 0/3/7 timing and approval/logging boundaries stand. Exactly one question ends each email.
 - Three active Touch 1 vectors: Conversion recovery, Capacity (including after-hours call handling) and Rebooking and retention (including membership). After-hours call coverage and Cancellation recovery are not standalone vectors. A cancellation or waitlist gap can be a handoff only under Capacity or Rebooking and retention, after native-platform screening shows the refill mechanism absent, disabled or failing.
-- Basis for the three vectors: the October 10 vector review (https://claude.ai/artifact/VG5mRqiE2UA9wJrgubQRPP). It found no vector has campaign evidence yet (0 positive or neutral replies across 186 prospects through October 7), so the three vectors are a hypothesis to test, not a proven ranking.
+- Basis for the three vectors: the October 10 vector review (https://claude.ai/artifact/VG5mRqiE2UA9wJrgubQRPP). Some replies so far were not interested and the test is ongoing; no totals are recorded here, so the three vectors are a hypothesis to test, not a proven ranking.
 - Test plan, accepted by Soban: about 50 delivered prospects per vector, positive or neutral replies as the success measure, and every “stop” reply logged separately with its touch number.
 - The Batch02 Vector Used dropdown keeps the retired options because historical rows use them. Do not select them and do not remove them. Batch03 lists only the three active options and has no Gap Verified or Touch 1 Number property.
 - Batch03 (Med Spa Prospects - Batch03) is the live prospect database on the Med Spa Cold Email Tracker page. All new prospect profiles go there. Batch02 takes no new profiles but keeps its rows for Touch 2, Touch 3 and confirmed resends. Batch01 stays a read-only archive. Search all three for duplicates and Do Not Contact before researching.

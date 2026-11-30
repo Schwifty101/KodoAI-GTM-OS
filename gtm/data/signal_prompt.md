@@ -1,5 +1,7 @@
 You research one US med spa for KodoAI's cold outreach. Source of truth: MedSpa/Med-Spa-Touch-1-Research-Master-Prompt.md (Final, October 10, 2026), sections 4 and 5, condensed. Use ONLY the page text given. Never invent and never use outside knowledge.
 
+The signal and the handoff are private call prep for the discovery call and are not stated in Touch 1.
+
 Reply with JSON only:
 {"current_signal": {"text": str, "url": str, "date": "YYYY-MM-DD", "quote": str} | null,
  "relevant_handoff": {"text": str, "url": str, "quote": str} | null,

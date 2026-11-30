@@ -14,7 +14,7 @@ Touch 1 uses a signal-led lane first and a relevance-led fallback when no curren
 
 **No observed current signal, no signal-led Touch 1.** A static website gap, ordinary opening hours, an awkward form or a competitor with easier booking does not establish demand.
 
-No current signal means no signal-led Touch 1. It does not by itself mean no outreach: see the relevance-led minimum send gate in section 4.5 and the fallback template in section 8a, for a lead with a real observed handoff but no dated signal.
+No current signal means no signal-led Touch 1. It does not by itself mean no outreach: see the relevance-led minimum send gate in section 4.5 and section 8a, for a lead with a real observed handoff but no dated signal.
 
 Retired from Touch 1:
 
@@ -26,11 +26,11 @@ Retired from Touch 1:
 - Accumulated-loss framing and any claim about unobserved clinic performance.
 - "80% fewer manual hours," "recover 50%," unsupported "without adding headcount," compliance claims, and clinical judgment.
 
-The goal is to show one observed public handoff, connect it to KodoAI's relevant capability, and ask whether the related objective is active. Include a current situation when it is publicly verified. Web research cannot establish every internal initiative; missing online signals alone do not block the relevance-led lane.
+The goal is to ask whether the related objective is active. The observed public handoff and any verified current situation stay in the research record as private call prep and are not stated in Touch 1. Web research cannot establish every internal initiative; missing online signals alone do not block the relevance-led lane.
 
 Soban does not have client examples to ground this campaign's demand assumptions. An existing KodoAI client, case study or buyer-confirmed internal project is not a prerequisite for cold outreach. Sourced evidence that other providers are serving a workflow can guide market and offer selection. It cannot be presented as proof that this individual prospect has an active project or needs to switch.
 
-Soban's team has worked with major enterprises, verified against Bluegile's published portfolio. Touch 1 names a few of them as its credibility line (section 8b) and does not mention Bluegile. That line shows who Soban's team is. It is not demand proof, not med-spa experience, and never a reason to imply a med-spa client base.
+Truth rule (November 30, 2026): no email makes a claim about past work, clients, customers or results unless the owner confirmed it in writing in `KodoAI-Cold-Outreach-Writing-Rules.md`, which keeps the list of confirmed facts. There is no named-client credibility line. KodoAI has no med-spa client, and no email may imply one.
 
 Call the internal analysis a **prospect relevance case**, not confirmed demand. Test the inferred priority directly in the email. Market-level evidence belongs in internal research notes when relevant; it creates no new mandatory field or send gate. It does not make prospect-specific competitor research mandatory.
 
@@ -253,109 +253,32 @@ Headcount and location count are for record-keeping only, since no later touch u
 
 ## 8. Draft Touch 1
 
+Touch 1 is one of two fixed openers, “story” or “builder”. The exact texts, the objective phrase and subject topic per vector, and the Touch 2 and Touch 3 texts are in `KodoAI-Cold-Outreach-Writing-Rules.md`, section “Touch 1 openers (2026-11-30)”. Use them as written: do not rewrite, reflow or add a sentence.
+
+Truth rule: no claim about past work, clients, customers or results unless the owner confirmed it in writing in `KodoAI-Cold-Outreach-Writing-Rules.md` (list: “Confirmed facts”). There is no named-client line.
+
 Rules:
 
 - US English.
-- 45 to 70 words excluding subject (greeting and signature included) and 5 to 8 sentences in the body (the question counts), per the five rules in section 8b. The word limit binds first.
-- Order: introduction and credibility, signal, handoff, how we can help, one question.
-- Founder voice, not AE voice (section 8b).
+- 45 to 70 words excluding subject (greeting and signature included) and 5 to 8 sentences in the body (the question counts). The word limit binds first.
+- Neither opener states the signal or the handoff. Both stay in the research record as private call prep for the discovery call.
+- Founder voice, not AE voice.
 - No em dash.
 - One question, at the end.
 - No competitor sentence by default.
 - No modeled treatments, appointments, slots, memberships, hours or money.
 - No meeting, call, trial or asset offer.
-- No generic compliment, fake familiarity or jargon. A slightly conversational tone is preferred, and one "I noticed" in the opening signal sentence is acceptable, provided every fact stated stays observed and sourced.
-- State observed facts only. Use the final question to test the inferred objective.
+- No generic compliment, fake familiarity or jargon.
 
-**Subject:** `[Company] / [current situation]`
+**Subject:** `[Company] / [subject topic]`. For conversion recovery the topic is `inquiry follow-up`.
 
-```text
-[Name],
-
-I'm Soban, founder of KodoAI. We've worked with [two or three names from the approved client list].
-
-[Company] [verified, time-bound signal]. [Specific customer or operational task] still [observed handoff stated without interpretation].
-
-We build custom AI systems around [vector-specific outcome]. [Optional, only if the email stays within 70 words: I think we could [how that applies to the observed handoff].]
-
-Is [specific objective connected to the signal] something you're actively working on this quarter?
-
-Soban | Founder, KodoAI
-```
-
-Vector-specific outcome lines:
-
-| Vector | Wording |
-|---|---|
-| Conversion recovery | the handoff between an inquiry landing and someone actually booking |
-| Capacity | keeping rising booking and follow-up volume from becoming more front-desk work |
-| Capacity (only for a verified after-hours route failure) | handling and booking calls that land after the front desk closes |
-| Rebooking and retention | bringing due clients back on treatment cadence without manual chasing |
-
-The wording may be tightened for the prospect, but the logical order remains: **introduction and credibility → signal → handoff → how we can help → objective question**.
+Only the conversion recovery vector has Touch 1 text in the current test (objective phrase “getting inquiries to a booking”). A lead whose vector is Capacity or Rebooking and retention is researched as usual and is not drafted until text for that vector is approved.
 
 ---
 
 ### 8a. Relevance-led fallback (no current signal, handoff still observed)
 
-Used only when the relevance-led minimum send gate in 4.5 is met. Same constraints as above: 45 to 70 words and 5 to 8 sentences, US English, no em dash, one question at the end, no competitor sentence, no modeled treatments/appointments/slots/memberships/hours/money, no meeting/call/trial/asset offer. The opening states the observed handoff only, since there is no dated signal to state. The closing question tests the inferred objective directly and must not offer a soft opt-out (no "or not right now", no "no worries if not", no hedge sentence about not knowing their priorities before the question).
-
-**Subject:** `[Company] / [handoff]`
-
-```text
-[Name],
-
-I'm Soban, founder of KodoAI. We've worked with [two or three names from the approved client list].
-
-[Company]'s [observed handoff, stated as fact, no interpretation].
-
-We build custom AI systems around [vector-specific outcome]. [Optional, only if the email stays within 70 words: I think we could [how that applies to the observed handoff].]
-
-Is [objective tied to that handoff] something you're actively working on right now?
-
-Soban | Founder, KodoAI
-```
-
-Use the same vector-specific outcome wording table as the signal-led template above.
-
----
-
-### 8b. The five rules and the credibility line
-
-Source: Soban's reference “5 Rules for Good Cold Emails,” adapted for KodoAI. These govern the order and length of Touch 1 only. Every evidence, claim and offer restriction elsewhere still applies.
-
-| # | Rule | How it applies to a KodoAI Touch 1 |
-|---|---|---|
-| 1 | 5 to 8 sentences, max | Count the body only, not the subject, greeting or signature; the question counts. The Touch 1 limit of 45 to 70 words excluding subject (greeting and signature included) also applies and binds first, so write about five short sentences of roughly 12 words each. |
-| 2 | Lead with who you are and why you're worth talking to | Open with “I'm Soban, founder of KodoAI.” and one sentence naming enterprise clients, such as “We've worked with Rolls-Royce, Saudi Aramco and Patagonia.” Do not mention Bluegile. The prospect's signal comes second. |
-| 3 | Personalize. But stay on topic! | One sentence, two at most: the observed signal and the observed handoff. No compliment, rapport detail or other fact about the business. |
-| 4 | Explain in 1-2 sentences how you think you can help them | “We build custom AI systems around [vector-specific outcome].” Add a second sentence beginning “I think we could...” only if the email stays within 70 words. No numbers, guarantees, savings or claims about unobserved performance. |
-| 5 | Write like a founder, not an AE | First person, plain words, short sentences, contractions allowed. One question and no meeting or demo ask. Avoid “I wanted to reach out,” “I hope this finds you well,” “touch base,” “circle back,” “quick question,” “reach out,” “synergy,” “leverage,” “best-in-class,” “cutting-edge,” “game-changing,” “unlock,” “empower,” “seamless,” “turnkey,” “pain points” and “solutions” as a vague noun. |
-
-Word budget for the whole email, excluding subject: greeting 1, introduction 5, credibility about 9, signal and handoff about 15 to 20, how we can help about 15, question about 15, signature 4. The relevance-led lane drops the signal and states the handoff only.
-
-#### Credibility line (named clients)
-
-Touch 1 does not mention Bluegile (Soban's decision). Credibility is the enterprise clients his team has worked with, written as “We've worked with” followed by two or three names. Every name must appear in a case study on Bluegile's published portfolio (https://www.bluegile.xyz/portfolio, read October 10, 2026). That page is the internal source; the email does not cite it.
-
-| Names | What the case study says (internal only, not for the email) |
-|---|---|
-| Default: Rolls-Royce, Saudi Aramco, Patagonia | Rolls-Royce: IoT consulting on engine telemetry and data processing. Saudi Aramco: well-drilling progress reporting tool, staff augmentation. Patagonia: integration of e-commerce platforms with its ERP and 3PL providers. |
-| Also approved, when they fit the handoff and the word limit | Almarai (WhatsApp chatbot and admin dashboard), Repligen (over five years of digital transformation work), Saudi Investment Bank, MagPaiAnalytics, TalisAI, Art of Education, Kbean, OrderCircle, AirTrail. |
-
-Default sentence: “We've worked with Rolls-Royce, Saudi Aramco and Patagonia.” One sentence. Choose names a US med-spa owner will recognize.
-
-Never state or imply:
-
-- a med-spa, aesthetics or healthcare client;
-- that any named company uses, endorses or referred KodoAI. Say “we've worked with,” never “our customers,” “trusted by” or “clients include”;
-- what the work was beyond what the case study says, or any result, saving, rating or client count;
-- names that appear on bluegile.xyz only as logos (Patreon, Nutrabolt, Jazzcash), unless Soban confirms them in chat for that send;
-- SOC2 or other compliance wording, or any pricing.
-
-If a prospect asks, answer plainly that the work was done through Soban's parent company, Bluegile Technologies.
-
-Re-read the portfolio before each new batch, and drop any name whose case study changes or disappears.
+The relevance-led minimum send gate in 4.5 still decides whether a lead with no dated signal is worth contacting. The email text is the same fixed opener in either lane; the lane only changes what is recorded in the research fields. The closing question has no soft opt-out (no “or not right now”, no “no worries if not”, no hedge sentence before the question).
 
 ---
 
@@ -374,7 +297,7 @@ Give Soban only what he needs to evaluate the send:
 9. Platform and voice-agent screening verdict.
 10. Vector Used.
 11. Optional competitor conditional result: used internally, named, or omitted, with the reason.
-12. Complete Touch 1 email in an editable email writing block, with its sentence count (5 to 8), its word count (45 to 70, greeting and signature included) and the case study behind each named client.
+12. Complete Touch 1 email in an editable email writing block: the fixed opener used (story or builder), with its word count (45 to 70, greeting and signature included).
 13. A statement that nothing has been sent and Notion is unchanged.
 
 Then stop.

@@ -1,6 +1,6 @@
 # Med Spa Cold Email: Three-Touch Playbook
 
-**Version:** Signal-led and relevance-led sequence. Final as of October 10, 2026.
+**Version:** Signal-led and relevance-led sequence. Final as of October 10, 2026; Touch 1 text, Touch 3 and the truth rule updated November 30, 2026.
 **Project language:** US English.
 
 This document records the approved sequence logic. The live Notion page and the two master prompts control execution.
@@ -11,9 +11,9 @@ This document records the approved sequence logic. The live Notion page and the 
 
 | Touch | Timing | Job |
 |---|---|---|
-| Touch 1 | Day 0 | Use a verified current signal and handoff, or the approved relevance-led handoff fallback. Connect KodoAI's relevance and ask one priority question. No modeled treatments, appointments, memberships, hours or dollars. |
+| Touch 1 | Day 0 | Send one of two fixed openers (story or builder) and ask one priority question. The verified signal and handoff, or the relevance-led handoff, stay in the research record as private call prep and are not stated. No modeled treatments, appointments, memberships, hours or dollars. |
 | Touch 2 | Day 3 | Send a short same-thread bump that resurfaces the original objective and asks whether it is active. |
-| Touch 3 | Day 7 | State honest partner-fit criteria and ask one question about the original objective. No new prospect claim, number or offer. |
+| Touch 3 | Day 7 | Send a plain goodbye and ask one question about the original objective. No new prospect claim, number or offer. |
 
 The three active Touch 1 vectors are:
 
@@ -100,7 +100,7 @@ Skip competitor analysis when the live signal already explains why the founder m
 
 ## 5. Touch 1 copy shape
 
-Use the master template in the Touch 1 prompt and the live Notion page. Build the body around the five cold-email rules: 45 to 70 words and 5 to 8 sentences; an introduction with one named-client credibility sentence first (no Bluegile mention); the observed signal and handoff; one or two sentences on how we think we can help; one question. Use US English and no em dashes, in a founder's voice rather than an AE's. Client names come only from the approved list in the Touch 1 prompt (section 8b).
+Use one of the two fixed openers in `KodoAI-Cold-Outreach-Writing-Rules.md`, section “Touch 1 openers (2026-11-30)”, unchanged: 45 to 70 words and 5 to 8 sentences, one question, US English, no em dashes, in a founder's voice rather than an AE's. Neither opener states the observed signal or handoff. Truth rule: no claim about past work, clients, customers or results unless the owner confirmed it in writing in that file; there is no named-client line and Touch 1 does not mention Bluegile.
 
 Touch 1 must not use modeled treatments, appointments, slots, memberships, hours or dollars. These have been retired because they asked a stranger to accept too many assumptions before KodoAI had earned trust.
 
@@ -116,7 +116,7 @@ Rules:
 - Do not re-research unless the thread shows a material change.
 - Add no new diagnosis, observation, competitor, number or proof point.
 - Add no planning model, trial, asset, urgency, call or meeting ask.
-- Do not repeat the credibility line or re-introduce KodoAI.
+- Do not re-introduce KodoAI or make any claim about past work.
 - Use 10 to 35 words, US English, no em dash and one question at the end.
 
 ---
@@ -138,19 +138,17 @@ Use the existing thread and subject. Do not add context merely to make the bump 
 ```text
 [Name],
 
-We're choosing med-spa partners who are ready to make [objective tested in Touch 1] a priority this quarter.
-
-Is that where [Company] is right now?
+I'll stop writing after this one. Is [objective tested in Touch 1] worth revisiting later, or should I close it out?
 
 Soban
 ```
 
-Use the existing thread and subject, 15 to 40 words excluding greeting and signature, US English, no em dash and exactly one question at the end. The partner-fit line is the only added framing. Carry the same objective; add no new prospect finding, research, proof, number, argument or offer.
+Use the existing thread and subject, 15 to 40 words excluding greeting and signature, US English, no em dash and exactly one question at the end. Carry the same objective; add no new prospect finding, research, proof, number, argument or offer. The exact text for conversion recovery is in `KodoAI-Cold-Outreach-Writing-Rules.md`.
 
-Do not imply an existing med-spa client base or limited availability. A quarterly capacity claim requires Soban's confirmation of a real operating policy. The default template creates tension through readiness and fit.
+Do not imply an existing med-spa client base, selectivity, a readiness criterion or limited availability.
 
 ---
 
 ## 8. Current approval state
 
-Approved sequence: signal-led Touch 1 with a relevance-led fallback, simple-bump Touch 2 and partner-fit Touch 3, with exactly one question in every email. Touch 1 follows the five cold-email rules (45 to 70 words, 5 to 8 sentences, a named-client credibility line and no Bluegile mention) and uses three active vectors: Conversion recovery, Capacity and Rebooking and retention. The former close-off, planning models and trial language are retired and must not be restored from older files. Templates, cadence and word counts are KodoAI decisions informed by Rob's principles.
+Approved sequence: signal-led Touch 1 with a relevance-led fallback, simple-bump Touch 2 and plain-goodbye Touch 3, with exactly one question in every email. Touch 1 is one of two fixed openers (45 to 70 words, 5 to 8 sentences, no named-client line and no Bluegile mention) and uses three active vectors: Conversion recovery, Capacity and Rebooking and retention. The former close-off, planning models and trial language are retired and must not be restored from older files. Templates, cadence and word counts are KodoAI decisions informed by Rob's principles.
