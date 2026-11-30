@@ -229,7 +229,7 @@ Use competitor activity only when all of the following are true:
 4. The competitor is functioning as a demand signal, not as proof that the prospect is losing patients.
 5. Naming the competitor genuinely clarifies why the issue matters now.
 
-If used, keep the research internal by default. Name the competitor in the email only when doing so strengthens the current-situation sentence without shaming the buyer or turning the message into a comparison report.
+If used, keep the research internal. In Touch 1, competitor research stays internal; the fixed openers do not name competitors.
 
 Do not use:
 

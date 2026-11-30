@@ -134,7 +134,7 @@ Zenoti AI Plus or AI Workforce being live does not disqualify a prospect by itse
 
 Competitor research is never mandatory. Use it only when the competitor's recent action is itself part of the current situation: for example, a directly overlapping clinic launches a new location, service, campaign, booking route or 24/7 coverage that creates present market pressure.
 
-Do not use static parity, treatment-menu overlap or "they book better" as the reason to send. A competitor name appears in the email only when naming it materially clarifies the current situation without shaming the prospect. Otherwise keep it internal or omit it.
+Do not use static parity, treatment-menu overlap or "they book better" as the reason to send. In Touch 1, competitor research stays internal; the fixed openers do not name competitors.
 
 ### Stage 7: draft and present
 

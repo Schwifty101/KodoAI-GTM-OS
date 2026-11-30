@@ -23,9 +23,11 @@ Touch 1 is one of two fixed texts. Each lead gets one of them when its Touch 1 i
 ### Confirmed facts (the only things an email may say about Soban)
 
 - Soban is the founder of KodoAI.
+- He builds custom AI systems.
+- KodoAI builds custom AI systems that answer new inquiries fast, including after hours (owner confirmed 2026-11-29).
 - KodoAI builds custom AI systems and software (AI call agents, an operating system, ad automations, agentic pipelines). It is not med-spa specific. There is no med-spa client and no result.
-- He built an inquiry and intake system (an “operating system”) for a firm. It is delivered and in use. He does not want the firm named or called a law firm in med-spa emails; say “a firm” or “service businesses”. Say “in use”, not “daily”.
-- As a customer he inquired about a treatment at a clinic and got a call back a month or two later, and had lost interest by then. He also booked a car-detailing service, was called the next day, agreed a Sunday slot and the provider did not show up. Only the first story is used in Touch 1.
+- He built an inquiry and intake system (an “operating system”) for a firm. It is delivered and in use: one system runs inquiries and intake for a firm and is in use there. He does not want the firm named or called a law firm in med-spa emails; say “a firm” or “service businesses”. Say “in use”, not “daily”.
+- As a customer he inquired about a treatment at a clinic, got a call back a month or two later (so “more than a month later” is true) and had lost interest by then. He also booked a car-detailing service, was called the next day, agreed a Sunday slot and the provider did not show up. Only the first story is used in Touch 1.
 - Not allowed: any named client or company, any “we've worked with” or “we work with”, any med-spa experience, any founding-partner hook, any result, number or promise.
 - ChatGPT's competitor list and its market claims are unverified and are not used.
 
@@ -127,7 +129,7 @@ If a prospect asks about past work or clients, do not answer from memory. Hand t
 | Separate frustration from demand | An awkward journey does not establish an active buying project. | RS07 |
 | Make the reason to respond specific | The internal Reason to Respond must explain why this business could care. | Governing guide; RS01 |
 | Keep research relevant | Use observations that explain the chosen handoff; omit details included merely to display effort. | RS01 |
-| Ask about inferred priorities | A signal or observed handoff justifies a question, not an assertion about an unconfirmed goal. | Touch 1 prompt; RS05 |
+| Ask about inferred priorities | The signal and observed handoff are private call prep and are not stated in Touch 1. The fixed question asks about the objective; it never asserts an unconfirmed goal. | Touch 1 prompt; RS05 |
 | Check existing options | Staff, native software and workarounds may already complete the exact task. | RS03, RS07; platform screens |
 | Describe one capability | Keep KodoAI's capability to the one fixed line in the opener, tied to the vector's objective phrase. | RS06; approved templates |
 | Earn interest honestly | Use the confirmed facts only. Never invent credentials, clients, results or an advisor/research pretext. | RS02; project evidence rules |
