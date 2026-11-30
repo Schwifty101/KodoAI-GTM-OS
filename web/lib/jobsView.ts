@@ -45,7 +45,7 @@ export const RUN_INFO: Record<string, RunInfo> = {
   select: { mode: "args-only", paid: true, takesArgs: true, argsHint: "--batch ID", where: BATCHES },
   draft: { mode: "args-only", paid: true, takesArgs: true, argsHint: "--batch-no N", where: { href: "/drafts", label: "Open Drafts", text: "Normally run from the Drafts page with Draft an outreach batch." } },
   followups: { mode: "run-now", paid: true, takesArgs: false },
-  redraft: { mode: "elsewhere", paid: true, takesArgs: false, where: { href: "/drafts", label: "Open Drafts", text: "Run from the Drafts page: it needs the batch and your instruction." } },
+  redraft: { mode: "elsewhere", paid: false, takesArgs: false, where: { href: "/drafts", label: "Open Drafts", text: "Run from the Drafts page: it needs the batch." } },
   "check-drafts": { mode: "run-now", paid: false, takesArgs: false },
   replies: { mode: "run-now", paid: true, takesArgs: false },
   "import-sheet": { mode: "preview-apply", paid: false, takesArgs: true, argsHint: "--tab NAME" },

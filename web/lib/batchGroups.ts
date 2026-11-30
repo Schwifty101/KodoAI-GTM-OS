@@ -42,7 +42,7 @@ export function countsLine(parts: [number, string][], empty: string): string {
 const REDRAFTABLE = ["drafted", "held", "edited"]; // gtm/redraft.py REDRAFTABLE: approved and later are left alone
 
 /**
- * What Regenerate would touch. The redraft job runs per intake batch (leads.batch_id), not per outreach batch, so it also reaches unapproved
+ * What Reset would touch. The redraft job runs per intake batch (leads.batch_id), not per outreach batch, so it also reaches unapproved
  * drafts of the same intake batch that sit in other outreach batches (`elsewhere`). intakeIds is every intake batch that has an unapproved draft in this batch.
  */
 export function redraftScope(

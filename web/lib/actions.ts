@@ -162,11 +162,8 @@ export const markFailed = (id: string) =>
 export const startSending = () => saveSetting("sending_on", true);
 export const pauseSending = () => saveSetting("sending_on", false);
 
-export async function redraftBatch(batchId: string, instruction: string) {
-  const text = instruction.trim();
-  if (!text) throw new Error("type an instruction first");
-  await enqueueJobOnce("redraft", ["--batch", batchId, `--instruction=${text}`]);
-}
+/** Reset the unsent Touch 1 drafts of one intake batch to the fixed text of their arm. Free: no model call. */
+export const redraftBatch = (batchId: string) => enqueueJobOnce("redraft", ["--batch", batchId]);
 
 export const checkDrafts = () => enqueueJobOnce("check-drafts", []);
 

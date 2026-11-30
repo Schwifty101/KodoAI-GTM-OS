@@ -6,7 +6,7 @@ import pytest
 
 from gtm.config import Settings
 from gtm.db import get_db
-from gtm.draft import (ARMS, OPENERS, build_followup, check_draft, check_subject, draft_touch1, footer, opener_for, owner_first_name, render_touch1,
+from gtm.draft import (ARMS, OPENERS, build_followup, check_draft, check_subject, footer, opener_for, owner_first_name, render_touch1,
                        run_draft, run_followups, strip_footer, touch_date)
 from gtm.mailboxes import assign_mailbox
 from gtm.scrape import new_batch, place_to_lead
@@ -29,7 +29,6 @@ I build around the handoff between an inquiry landing and someone booking.
 Is that something you're working on right now?
 
 Soban | Founder, KodoAI"""
-GOOD = STORY  # alias for tests/test_redraft.py and test_draftcheck.py; removed when Tasks 4 and 5 rewrite the model-path tests
 OPTIONAL = " I think we could take repetitive inquiry follow-up off your front desk and keep every new lead warm until someone books."
 GOODBYE = "Dana,\n\nI'll stop writing after this one. Is getting inquiries to a booking worth revisiting later, or should I close it out?\n\nSoban"
 
@@ -181,53 +180,7 @@ def test_openers_match_the_rules_file():
     assert set(OPENERS) == set(ARMS) and all("{First}," in t and t in rules for t in OPENERS.values())
 
 
-def llm_returning(*answers):
-    seq = list(answers)
-    calls = []
-
-    def llm(system, prompt):
-        calls.append(prompt)
-        return seq.pop(0) if len(seq) > 1 else seq[0]
-
-    llm.calls = calls
-    return llm
-
-
-LEAD = {"name": "Glow Med Spa", "owner_name": "Dana W", "vector": "capacity", "signal_led": False,
-        "signal": {"current_signal": None, "relevant_handoff": {"text": "Booking runs through phone and DMs", "url": "u", "quote": "q"}}}
-
-
-def test_draft_touch_1_retries_with_the_problems_and_returns_the_clean_draft():
-    bad = {"subject": "Glow Med Spa / booking", "body": GOOD.replace("after hours", "after hours —"), "objective": OBJ}
-    good = {"subject": "Glow Med Spa / booking handoff", "body": GOOD, "objective": OBJ}
-    llm = llm_returning(bad, good)
-    assert draft_touch1(llm, LEAD) == {**good, "problems": []}
-    assert len(llm.calls) == 2 and "em_dash" in llm.calls[1]
-
-
-def test_draft_touch_1_gives_up_after_three_bad_attempts_and_returns_the_last_problems():
-    bad = {"subject": "Glow Med Spa / booking", "body": "too short", "objective": OBJ}
-    llm = llm_returning(bad)
-    d = draft_touch1(llm, LEAD)
-    assert len(llm.calls) == 3 and d["body"] == "too short" and "too_short" in d["problems"]
-
-
-def test_a_draft_with_a_subject_missing_the_company_slash_pattern_is_flagged():
-    bad = {"subject": "Quick hello", "body": GOOD, "objective": OBJ}
-    assert "bad_subject" in draft_touch1(llm_returning(bad), LEAD)["problems"]
-
-
-def test_instruction_reaches_the_prompt():
-    good = {"subject": "Glow Med Spa / booking", "body": GOOD, "objective": OBJ}
-    llm = llm_returning(good)
-    draft_touch1(llm, LEAD, instruction="warmer opener")
-    assert "Owner instruction for this batch: warmer opener" in llm.calls[0]
-
-
-def test_empty_model_answer_is_held_not_a_crash():
-    d = draft_touch1(llm_returning({}), LEAD)
-    assert d["subject"] == d["body"] == d["objective"] == "" and {"bad_subject", "no_objective"} <= set(d["problems"])
-    assert draft_touch1(llm_returning(None), LEAD)["problems"]
+SIGNAL = {"current_signal": None, "relevant_handoff": {"text": "Booking runs through phone and DMs", "url": "u", "quote": "q"}}
 
 
 @pytest.fixture
@@ -236,7 +189,7 @@ def world():
     bid = new_batch(db, "A", "TX", ["x"])
     mbs = db.table("mailboxes").insert([{"address": f"pytest-mb{i}@example.com", "daily_cap": 40, "enabled_on": "2026-01-01"} for i in (1, 2)]).execute().data
     items = [{"placeId": f"TEST_{i}", "title": "Glow Med Spa", "website": f"https://glow{i}.com", "categories": ["Medical spa"], "state": "Texas"} for i in range(3)]
-    sig = LEAD["signal"]
+    sig = SIGNAL
     rows = [{**place_to_lead(it, bid), "status": "selected", "approved": n < 2, "owner_name": "Dana W", "owner_title": "Owner", "owner_email": f"dana@glow{n}.com",
              "email_verified": True, "vector": "conversion_recovery", "signal_led": False, "signal": sig} for n, it in enumerate(items)]
     db.table("leads").insert(rows).execute()
@@ -347,7 +300,7 @@ def test_run_draft_holds_a_text_that_fails_the_checks(world, monkeypatch):
 
 def sent_touch1(db, lead_id, mailbox_id, sent_on):
     db.table("leads").update({"status": "sent", "mailbox_id": mailbox_id}).eq("id", lead_id).execute()
-    db.table("touches").insert({"lead_id": lead_id, "touch_no": 1, "status": "sent", "subject": "Glow Med Spa / booking", "body": GOOD, "objective": OBJ,
+    db.table("touches").insert({"lead_id": lead_id, "touch_no": 1, "status": "sent", "subject": "Glow Med Spa / booking", "body": STORY, "objective": OBJ,
                                 "gmail_thread_id": "thread-1", "sent_at": f"{sent_on}T15:00:00+00:00", "scheduled_for": sent_on}).execute()
 
 
@@ -400,7 +353,7 @@ def test_draft_by_batch_no_takes_approved_selected_leads_across_source_batches(w
     try:
         item = {"placeId": "TEST_3", "title": "Glow Med Spa", "website": "https://glow3.com", "categories": ["Medical spa"], "state": "Texas"}
         db.table("leads").insert({**place_to_lead(item, bid2), "status": "selected", "approved": True, "owner_name": "Dana W", "owner_title": "Owner",
-                                  "owner_email": "dana@glow3.com", "email_verified": True, "vector": "conversion_recovery", "signal_led": False, "signal": LEAD["signal"]}).execute()
+                                  "owner_email": "dana@glow3.com", "email_verified": True, "vector": "conversion_recovery", "signal_led": False, "signal": SIGNAL}).execute()
         for i in (0, 2, 3):  # TEST_0 and TEST_3 approved in two source batches; TEST_2 not approved; TEST_1 approved but in no outreach batch
             db.table("leads").update({"batch_no": BATCH_NO}).eq("place_id", f"TEST_{i}").execute()
         n = run_draft(db, None, date(2026, 11, 10), only_mailboxes=MAILBOXES(mbs), batch_no=BATCH_NO)

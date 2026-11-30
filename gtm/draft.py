@@ -6,7 +6,6 @@ import hashlib
 import re
 import sys
 from datetime import date, timedelta
-from pathlib import Path
 
 from gtm.config import Settings, get_settings
 from gtm.db import fetch_all
@@ -15,7 +14,6 @@ from gtm.select import _blocklists, blocked_reason
 from gtm.costs import spend_context
 from gtm.status import Status
 
-SYSTEM = (Path(__file__).parent / "data" / "draft_prompt.md").read_text()
 # The old named-client list (MedSpa Touch-1 prompt 8b, removed 2026-11-30): never state past work or clients unless the owner confirms it in the rules file.
 BLOCKED_NAMES = ["Rolls-Royce", "Saudi Aramco", "Patagonia", "Almarai", "Repligen", "Saudi Investment Bank", "MagPaiAnalytics", "TalisAI",
                  "Art of Education", "Kbean", "OrderCircle", "AirTrail"]
@@ -150,35 +148,6 @@ def build_followup(touch_no: int, first_name: str, company: str, objective: str)
     if touch_no == 3:  # a plain goodbye: no claim, no scarcity (spec 5.4 option B); `company` is unused but kept in the signature
         return f"{first_name},\n\nI'll stop writing after this one. Is {objective} worth revisiting later, or should I close it out?\n\nSoban"
     raise ValueError("only Touch 2 and 3 are templates; there is no Touch 4")
-
-
-def _prompt(lead: dict, problems: list[str], instruction: str | None = None) -> str:
-    sig, handoff = lead["signal"].get("current_signal"), lead["signal"]["relevant_handoff"]
-    lane = "signal-led" if lead.get("signal_led") and sig else "relevance-led"
-    facts = (f"Lane: {lane}. Buyer first name: {lead['owner_name'].split()[0]}. Company: {lead['name']}. Vector: {lead['vector']}.\n"
-             f"Observed handoff: {handoff['text']}")
-    if lane == "signal-led":
-        facts += f"\nObserved signal ({sig['date']}): {sig['text']}"
-    if instruction:
-        facts += f"\n\nOwner instruction for this batch: {instruction}"
-    if problems:
-        facts += f"\n\nYour previous draft broke these rules, fix them: {', '.join(problems)}."
-    return facts
-
-
-def draft_touch1(llm, lead: dict, attempts: int = 3, instruction: str | None = None) -> dict:
-    """The LAST attempt's draft; `problems` is empty when it is clean."""
-    problems: list[str] = []
-    for _ in range(attempts):
-        ans = llm(SYSTEM, _prompt(lead, problems, instruction)) or {}
-        subject, body, objective = ans.get("subject") or "", ans.get("body") or "", (ans.get("objective") or "").strip()
-        problems = check_draft(body, 1)
-        problems += check_subject(subject, 1)
-        if not objective:
-            problems.append("no_objective")
-        if not problems:
-            break
-    return {"subject": subject, "body": body, "objective": objective, "problems": problems}
 
 
 def _with_footer(body: str) -> str:

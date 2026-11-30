@@ -15,7 +15,7 @@ assert.ok(allowed.includes("walk") && allowed.includes("scrape"), "walk and scra
 const NAMES: Record<string, string> = {
   walk: "Scrape new areas", clean: "Check scraped businesses", enrich: "Find owners and emails", signals: "Find recent news about each business",
   select: "Choose leads and number them into batches", draft: "Write first emails", followups: "Write follow-ups",
-  redraft: "Rewrite drafts with an instruction", "check-drafts": "Check drafts for problems", replies: "Read replies",
+  redraft: "Reset drafts to the fixed text", "check-drafts": "Check drafts for problems", replies: "Read replies",
   "import-sheet": "Import the Google Sheet", "verify-sheet": "Verify the sheet's emails", "sheet-queue": "Fill the Queue tab",
   "sheet-paint": "Colour and mark the sheet", recontact: "Re-approach old contacts", scrape: "Scrape one area",
 };

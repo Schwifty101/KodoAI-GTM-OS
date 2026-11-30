@@ -6,7 +6,7 @@ from gtm.db import get_db
 from gtm.draft import build_followup
 from gtm.draftcheck import run_check_drafts
 from gtm.scrape import new_batch, place_to_lead
-from test_draft import GOOD, OBJ
+from test_draft import OBJ, STORY as GOOD
 
 
 @pytest.fixture

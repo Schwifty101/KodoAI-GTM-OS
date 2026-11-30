@@ -233,7 +233,7 @@ def cmd_check_drafts(a: argparse.Namespace) -> None:
 
 
 def cmd_redraft(a: argparse.Namespace) -> None:
-    print(f"redrafted {run_redraft(get_db(), complete_json, a.batch, a.instruction, date.today())} Touch 1 drafts")
+    print(f"reset {run_redraft(get_db(), a.batch, date.today())} Touch 1 drafts to the fixed text")
 
 
 def cmd_replies(a: argparse.Namespace) -> None:
@@ -334,9 +334,8 @@ def build_parser() -> argparse.ArgumentParser:
     h.set_defaults(fn=cmd_import_history)
     c = sub.add_parser("check-drafts", help="re-run the draft rules on drafts edited in the UI")
     c.set_defaults(fn=cmd_check_drafts)
-    rd = sub.add_parser("redraft", help="regenerate a batch's unsent Touch 1 drafts with an owner instruction")
+    rd = sub.add_parser("redraft", help="reset a batch's unsent Touch 1 drafts to the fixed text of their arm")
     rd.add_argument("--batch", required=True)
-    rd.add_argument("--instruction", required=True)
     rd.set_defaults(fn=cmd_redraft)
     r = sub.add_parser("replies", help="read replies and bounces; stop sequences; honour opt-outs")
     r.set_defaults(fn=cmd_replies)

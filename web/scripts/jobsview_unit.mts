@@ -117,7 +117,8 @@ for (const k of JOB_KINDS) {
 assert.equal(runInfo("recontact")?.paid, true, "recontact spends Hunter credits");
 assert.equal(runInfo("clean")?.paid, false, "clean is free");
 assert.equal(runInfo("check-drafts")?.mode, "run-now", "check-drafts runs with one click");
-assert.equal(runInfo("redraft")?.mode, "elsewhere", "redraft needs an instruction and runs from the Drafts page");
+assert.equal(runInfo("redraft")?.mode, "elsewhere", "redraft needs a batch and runs from the Drafts page");
+assert.equal(runInfo("redraft")?.paid, false, "redraft only resets to the fixed text, no model call");
 assert.equal(runInfo("nope"), undefined, "unknown kind has no run info");
 assert.equal(runInfo("clean_test")?.mode, "args-only", "a _test kind is described like its base kind");
 

@@ -11,7 +11,6 @@ import { humanize, rejectReason } from "@/lib/labels";
 import type { Touch } from "@/lib/types";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Field } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -36,7 +35,6 @@ export default function Drafts() {
   const [touches, setTouches] = useState<DraftTouch[]>([]);
   const [skipped, setSkipped] = useState<Skipped[]>([]);
   const [redraftIds, setRedraftIds] = useState<string[]>([]); // intake batch ids with a redraft job open
-  const [instructions, setInstructions] = useState<Record<string, string>>({}); // intake batch id to its last regenerate instruction
   const [loaded, setLoaded] = useState(false);
   const [sel, setSel] = useState(""); // chosen batch key; "" means the default
   const [sample, setSample] = useState<string[]>([]);
@@ -45,7 +43,6 @@ export default function Drafts() {
   const [editing, setEditing] = useState<string | null>(null);
   const [subj, setSubj] = useState("");
   const [body, setBody] = useState("");
-  const [instr, setInstr] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [toDraft, setToDraft] = useState<[number, number][]>([]); // [outreach batch_no, approved leads still undrafted]
@@ -65,17 +62,15 @@ export default function Drafts() {
   // Every unsent Touch 1 draft, all batches at once; the picker and the cards group them by leads.batch_no.
   const load = useCallback(async () => {
     try {
-      const [t, sk, j, b] = await Promise.all([
+      const [t, sk, j] = await Promise.all([
         fetchAll<DraftTouch>((a, z) => supabase.from("touches").select(COLS).eq("touch_no", 1).in("status", OPEN).order("id").range(a, z) as unknown as PromiseLike<{ data: DraftTouch[] | null; error: { message: string } | null }>),
         fetchAll<Skipped>((a, z) => supabase.from("leads").select("id,name,reject_reason,batch_no").eq("status", "selected").not("reject_reason", "is", null).order("id").range(a, z)),
         supabase.from("jobs").select("payload").eq("kind", "redraft").in("status", ["queued", "running"]),
-        supabase.from("batches").select("id,draft_instruction"),
       ]);
-      if (j.error || b.error) throw new Error((j.error ?? b.error)!.message);
+      if (j.error) throw new Error(j.error.message);
       rows.current = t;
       setErr(""); setTouches(t); setSkipped(sk);
       setRedraftIds((j.data ?? []).map((r) => (r.payload?.argv ?? [])[1]).filter(Boolean));
-      setInstructions(Object.fromEntries((b.data ?? []).filter((r) => r.draft_instruction).map((r) => [r.id, r.draft_instruction as string])));
       setLoaded(true);
     } catch (e) { setErr((e as Error).message); }
   }, []);
@@ -109,7 +104,6 @@ export default function Drafts() {
   const held = mine.filter((t) => t.status === "held");
   const skippedHere = skipped.filter((l) => sameBatch(l.batch_no, selNo));
   const cur = touches.find((t) => t.id === sample[pos]);
-  const lastInstr = [...new Set(mine.map((t) => t.leads.batch_id).filter((id): id is string => !!id).map((id) => instructions[id]).filter(Boolean))].join("; ");
   const toDraftTotal = toDraft.reduce((n, [, c]) => n + c, 0);
 
   const summary = !loaded ? "Loading drafts."
@@ -127,13 +121,13 @@ export default function Drafts() {
     if (!window.confirm(`Draft ${batchLabel(no)}: ${plural(n, "approved lead")}. Drafting makes LLM calls, and they are paid only if allow_paid_gemini is on (Settings). Queue the draft job?`)) return;
     return act(() => draftBatch(no).catch(queued), `Draft queued for ${batchLabel(no)}`).then(loadToDraft);
   };
-  const regenerate = () => {
+  const resetDrafts = () => {
     if (!window.confirm(
-      `Regenerate ${plural(scope.inBatch, "unapproved draft")} in ${batchLabel(selNo)} with your instruction?`
-      + (scope.elsewhere ? ` ${plural(scope.elsewhere, "draft")} in other batches came from the same scrape run and are rewritten too.` : "")
-      + " Approved drafts are left alone, drafts you edited are rewritten. Drafting makes LLM calls, and they are paid only if allow_paid_gemini is on (Settings).",
+      `Reset ${plural(scope.inBatch, "unapproved draft")} in ${batchLabel(selNo)} to the fixed text?`
+      + (scope.elsewhere ? ` ${plural(scope.elsewhere, "draft")} in other batches came from the same scrape run and are reset too.` : "")
+      + " Approved drafts are left alone. Drafts you edited go back to the fixed text, so your changes are lost. This costs nothing.",
     )) return;
-    return act(async () => { for (const id of scope.intakeIds) await redraftBatch(id, instr).catch(queued); setInstr(""); }, "Regenerate queued: unapproved drafts will be redrafted with this instruction");
+    return act(async () => { for (const id of scope.intakeIds) await redraftBatch(id).catch(queued); }, "Reset queued: unapproved drafts will go back to the fixed text");
   };
   const startEdit = (t: DraftTouch) => { setEditing(t.id); setSubj(t.subject ?? ""); setBody(t.body ?? ""); };
   const save = (id: string) => act(async () => {
@@ -195,8 +189,7 @@ export default function Drafts() {
         <>
           <h2>{batchLabel(selNo)}</h2>
           <p>{countsLine([[here.ready, "ready to review"], [here.held, "held"], [here.checking, "being checked"], [here.approved, "approved"]], "No unsent drafts in this batch")}.</p>
-          {redrafting && <p className="msg">Regenerating this batch. Approval is off until it finishes.</p>}
-          {lastInstr && <p className="muted">Last regenerate instruction: {lastInstr}</p>}
+          {redrafting && <p className="msg">Resetting this batch to the fixed text. Approval is off until it finishes.</p>}
 
           <Section title="Check a sample first" count={sample.length} defaultOpen>
             {!sample.length && <p className="muted">No drafts are ready to review in this batch.</p>}
@@ -214,7 +207,7 @@ export default function Drafts() {
                         <button className={flagged.has(cur.id) ? "danger" : ""} onClick={() => setFlagged((f) => new Set(f).add(cur.id))}>Flag a problem</button>
                         <button disabled={pos === 0} onClick={() => setPos(pos - 1)}>Back</button>
                       </div>
-                      {flagged.has(cur.id) && <p className="err">Flagged and left out of Approve all. Edit it, or regenerate the batch with an instruction below.</p>}
+                      {flagged.has(cur.id) && <p className="err">Flagged and left out of Approve all. Edit it, or reset the batch to the fixed text below.</p>}
                       {pos >= sample.length - 1 && <p className="muted">End of the sample.</p>}
                     </>
                   )}
@@ -223,17 +216,13 @@ export default function Drafts() {
             )}
           </Section>
 
-          <Card title="Approve or regenerate">
+          <Card title="Approve or reset">
             <p>When the sample looks right, approve every ready draft at once. Approving does not send anything. Sending is a separate step on the Send page.</p>
             <div className="bar">
               <button className="primary" disabled={!readyIds.length || redrafting} onClick={() => act(() => approveTouches(readyIds), `Approved ${readyIds.length}`)}>Approve all {readyIds.length} ready {readyIds.length === 1 ? "draft" : "drafts"}</button>
             </div>
-            <div className={s.instr}>
-              <Field label="Not right? Give an instruction for the whole batch" hint="For example: use a warmer opener. Approved drafts are left alone.">
-                <textarea rows={2} value={instr} onChange={(e) => setInstr(e.target.value)} />
-              </Field>
-            </div>
-            <button disabled={!instr.trim() || redrafting || !scope.intakeIds.length} onClick={regenerate}>Regenerate drafts with this instruction</button>
+            <p>Not right? Resetting puts every unapproved draft in this batch back to its fixed text. Approved drafts are left alone.</p>
+            <button disabled={redrafting || !scope.intakeIds.length} onClick={resetDrafts}>Reset unapproved drafts to the fixed text</button>
           </Card>
 
           <Section title="All drafts in this batch" count={mine.length - held.length}>

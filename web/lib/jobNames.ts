@@ -11,7 +11,7 @@ export const JOB_NAMES: Record<string, JobInfo> = {
   select: { name: "Choose leads and number them into batches", description: "Picks the leads that can be emailed and numbers them into batches of 100." },
   draft: { name: "Write first emails", description: "Writes the first email for each approved lead. Nothing is sent." },
   followups: { name: "Write follow-ups", description: "Writes the Day 3 and Day 7 follow-ups that are due. Nothing is sent." },
-  redraft: { name: "Rewrite drafts with an instruction", description: "Rewrites the unsent first emails of a batch, following your instruction." },
+  redraft: { name: "Reset drafts to the fixed text", description: "Puts the unsent first emails of a batch back to their fixed text. Approved emails are left alone." },
   "check-drafts": { name: "Check drafts for problems", description: "Runs the draft rules again on drafts you edited." },
   replies: { name: "Read replies", description: "Reads new Gmail replies and records bounces, opt-outs and answers." },
   "import-sheet": { name: "Import the Google Sheet", description: "Imports the rows of the Google Sheet as leads. A dry run unless confirmed." },
