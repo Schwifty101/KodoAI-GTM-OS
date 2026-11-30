@@ -28,7 +28,7 @@ export type Meter = { provider: string; name: string; capKey: string; col: "usd"
 export const METER: Meter[] = [
   { provider: "apify", name: "Apify, map scraping", capKey: "cap_apify_usd_day", col: "usd", unit: "" },
   { provider: "serper", name: "Serper, web search", capKey: "cap_serper_queries_day", col: "units", unit: "queries" },
-  { provider: "gemini", name: "Gemini, writing and reading", capKey: "cap_gemini_usd_day", col: "usd", unit: "" },
+  { provider: "gemini", name: "Gemini, reading and research", capKey: "cap_gemini_usd_day", col: "usd", unit: "" },
   { provider: "hunter", name: "Hunter, email checks", capKey: "cap_hunter_credits_day", col: "units", unit: "credits" },
   { provider: "prospeo", name: "Prospeo, owner and email lookup", capKey: "cap_prospeo_credits_day", col: "units", unit: "credits" },
   { provider: "harvest", name: "Harvest, LinkedIn lookup", capKey: "cap_harvest_usd_day", col: "usd", unit: "" },
@@ -50,6 +50,7 @@ const FIELD_HINTS: Record<string, string> = {
   import_hunter_allowance_credits: "A one-off budget, not a monthly one. 0 means nothing can be spent.",
   recontact_hunter_allowance_credits: "A one-off budget, not a monthly one. 0 means nothing can be spent.",
   autopilot_on: "Start and Pause are on the Batches page.",
+  sheet_queue_size: "The daily job adds leads until this many are waiting. Set it high to show every lead that qualifies.",
 };
 
 /** "whole number from 0 to 23" for a number field; empty for other types. */

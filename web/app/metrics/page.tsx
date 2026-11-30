@@ -593,7 +593,7 @@ export default function Metrics() {
           </tbody>
         </table>
         <p className="muted">
-          Spend recorded against the leads of each batch (enrich, signals, drafts). Dollars are Apify and Gemini; Hunter, Prospeo and Serper are logged in credits or queries and are not priced, so they are not in the per-lead and per-reply figures.
+          Spend recorded against the leads of each batch (finding owners and emails, signals, select, sheet email checks and reading replies; older rows also include drafting). Dollars are Apify and Gemini; Hunter, Prospeo and Serper are logged in credits or queries and are not priced, so they are not in the per-lead and per-reply figures.
           Scrape-time Apify is logged per scrape run, and spend on leads that never reached a batch has no batch: neither is here (scrape runs are above).
         </p>
       </Section>

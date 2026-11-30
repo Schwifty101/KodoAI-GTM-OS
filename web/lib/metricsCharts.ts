@@ -10,7 +10,7 @@ const blank = (v: string | null | undefined) => v == null || v.trim() === "";
 const qty = (n: number) => String(Math.round(n * 100) / 100);
 
 const PROVIDERS: Record<string, string> = {
-  apify: "Apify (scraping)", harvest: "Harvest (owner lookup)", gemini: "Gemini (AI writing)", groq: "Groq (AI backup)",
+  apify: "Apify (scraping)", harvest: "Harvest (owner lookup)", gemini: "Gemini (AI reading and research)", groq: "Groq (AI backup)",
   hunter: "Hunter (email lookup)", hunter_import: "Hunter (sheet email checks)", prospeo: "Prospeo (email lookup)",
   serper: "Serper (web search)", serper_maps: "Serper (Maps search)",
 };

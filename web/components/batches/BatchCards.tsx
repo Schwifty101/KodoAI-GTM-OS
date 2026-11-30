@@ -34,7 +34,7 @@ export function BatchCards({ cards }: { cards: BatchCard[] }) {
                 <li>Replied: {b.replied}</li>
               </ul>
               <p className="muted">
-                Spend recorded against this batch: scraping (Apify) {money(b.apify_usd)}, writing and checking (Gemini) {money(b.gemini_usd)},
+                Spend recorded against this batch: scraping (Apify) {money(b.apify_usd)}, AI reading and research (Gemini) {money(b.gemini_usd)},
                 Hunter {count(b.hunter_credits, "credit")}, Prospeo {count(b.prospeo_credits, "credit")}, Serper {count(b.serper_queries, "query", "queries")}.
               </p>
             </details>

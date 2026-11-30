@@ -19,6 +19,7 @@ assert.deepEqual(Object.keys(GROUP_TEXT), GROUPS.map(([g]) => g), "same groups, 
 
 // spend meter: one row per provider, its cap key is a real setting of the right type
 assert.deepEqual(METER.map((m) => m.provider), ["apify", "serper", "gemini", "hunter", "prospeo", "harvest"], "six providers");
+assert.equal(METER.find((m) => m.provider === "gemini")!.name, "Gemini, reading and research", "Gemini no longer writes emails");
 const defaults = settingDefaults();
 for (const m of METER) {
   assert.ok(field(m.capKey), `${m.provider}: ${m.capKey} is a setting`);
@@ -53,6 +54,11 @@ assert.ok(fieldHint(field("price_hunter_usd_per_credit")).includes("0 means unpr
 assert.ok(fieldHint(field("recontact_hunter_allowance_credits")).includes("one-off"), "allowance: a one-off budget");
 assert.ok(fieldHint(field("import_hunter_allowance_credits")).includes("0 means nothing can be spent"), "allowance: 0 spends nothing");
 assert.equal(fieldHint(field("allow_paid_gemini")), "", "a switch needs no hint");
+assert.equal(field("sheet_queue_size").label, "Leads kept waiting on the Queue tab", "queue size is a waiting count, not a daily one");
+assert.equal(field("sheet_queue_size").max, 1000, "the Queue tab can show every qualifying lead");
+assert.equal(field("sheet_queue_size").min, 0);
+assert.equal(settingDefaults().sheet_queue_size, 5, "default unchanged");
+assert.equal(fieldHint(field("sheet_queue_size")), "The daily job adds leads until this many are waiting. Set it high to show every lead that qualifies. A whole number from 0 to 1000.");
 assert.equal(fieldHint(field("sheet_id")), "", "text needs no hint");
 assert.ok(fieldHint(field("autopilot_on")).startsWith("Read only"), "read-only fields say so first");
 assert.ok(fieldHint(field("autopilot_state")).startsWith("Read only"), "read-only text says so first");

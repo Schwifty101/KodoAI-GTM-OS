@@ -14,7 +14,7 @@ function check(name: string, cond: boolean) {
 const P0: Prices = { hunter: 0, prospeo: 0, serper: 0 };
 
 // providerLabel: plain words, unknown stays readable
-check("providerLabel: known providers get a plain name", providerLabel("apify") === "Apify (scraping)" && providerLabel("hunter") === "Hunter (email lookup)" && providerLabel("gemini") === "Gemini (AI writing)");
+check("providerLabel: known providers get a plain name", providerLabel("apify") === "Apify (scraping)" && providerLabel("hunter") === "Hunter (email lookup)" && providerLabel("gemini") === "Gemini (AI reading and research)");
 check("providerLabel: unknown value falls back to spaces, empty is n/a", providerLabel("new_thing") === "new thing" && providerLabel("") === "n/a");
 
 // unpricedUnits (metricsFormat): the same filter spendText uses
@@ -52,7 +52,7 @@ check("costBars: name is the batch, value is priced dollars", cb.length === 2 &&
 
 // providerBars: priced dollars per provider, biggest first, unpriced credits listed
 const pb = providerBars({ apify: { units: 0, usd: 3 }, gemini: { units: 5000, usd: 1 }, hunter: { units: 20, usd: 0 } }, P0);
-check("providerBars: plain names, biggest first", pb.rows.map((r) => r.name).join("|") === "Apify (scraping)|Gemini (AI writing)|Hunter (email lookup)" && pb.rows[0].value === 3);
+check("providerBars: plain names, biggest first", pb.rows.map((r) => r.name).join("|") === "Apify (scraping)|Gemini (AI reading and research)|Hunter (email lookup)" && pb.rows[0].value === 3);
 check("providerBars: credits without a price are listed, not guessed", pb.unpriced.join("|") === "20 Hunter (email lookup) credits" && pb.rows[2].value === 0);
 check("providerBars: empty spend gives nothing", providerBars({}, P0).rows.length === 0 && providerBars({}, P0).unpriced.length === 0);
 
