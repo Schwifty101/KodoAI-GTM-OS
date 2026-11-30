@@ -118,7 +118,7 @@ export default function Drafts() {
     try { await fn(); setMsg(ok); await load(); } catch (e) { setErr((e as Error).message); }
   }
   const draftNow = (no: number, n: number) => {
-    if (!window.confirm(`Draft ${batchLabel(no)}: ${plural(n, "approved lead")}. Drafting makes LLM calls, and they are paid only if allow_paid_gemini is on (Settings). Queue the draft job?`)) return;
+    if (!window.confirm(`Draft ${batchLabel(no)}: ${plural(n, "approved lead")}. Drafting uses fixed text and costs nothing. Queue the draft job?`)) return;
     return act(() => draftBatch(no).catch(queued), `Draft queued for ${batchLabel(no)}`).then(loadToDraft);
   };
   const resetDrafts = () => {

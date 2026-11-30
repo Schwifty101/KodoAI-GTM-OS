@@ -57,7 +57,7 @@ export default function Settings() {
 
       <Card title="Paid Gemini">
         <p><StatusBadge kind={gemini ? "warn" : "ok"}>{gemini ? "Allowed" : "Off"}</StatusBadge></p>
-        <p>With paid Gemini off, the steps that use a model (finding news, choosing leads, writing emails, reading replies) switch to Groq once the Google credit ends.</p>
+        <p>With paid Gemini off, the steps that use a model (finding news, choosing leads, reading replies) switch to Groq once the Google credit ends.</p>
         <p>Owner research in Find owners and emails needs Gemini. With paid Gemini off it stops and pauses its job once the credit ends.</p>
         <p>Replies are read with Gemini Flash-Lite, priced by the two Lite prices under Provider prices. Change paid Gemini under Google credit below.</p>
       </Card>

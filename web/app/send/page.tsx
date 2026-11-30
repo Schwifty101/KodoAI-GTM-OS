@@ -86,7 +86,7 @@ export default function Send() {
   const next = loaded && waitingFirst ? { href: "/drafts", label: "Next: review the drafts" } : undefined;
 
   const draftDue = () => {
-    if (!window.confirm("Draft the Touch 2 and Touch 3 follow-ups that are due. Drafting makes LLM calls, and they are paid only if allow_paid_gemini is on (Settings). Queue the follow-up job?")) return;
+    if (!window.confirm("Draft the Touch 2 and Touch 3 follow-ups that are due. Drafting uses fixed text and costs nothing. Queue the follow-up job?")) return;
     return act(() => draftFollowups().catch(queued), "Follow-up drafting queued");
   };
   const startEdit = (t: T) => { setEditing(t.id); setSubj(t.subject ?? ""); setBody(t.body ?? ""); };

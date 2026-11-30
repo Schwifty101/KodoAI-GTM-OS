@@ -173,8 +173,8 @@ export const redraftBatch = (batchId: string) => enqueueJobOnce("redraft", ["--b
 
 export const checkDrafts = () => enqueueJobOnce("check-drafts", []);
 
-/** Draft the approved selected leads of one outreach batch (leads.batch_no); a paid LLM pass. */
+/** Draft the approved selected leads of one outreach batch (leads.batch_no). Fixed text, no model call. */
 export const draftBatch = (batchNo: number) => enqueueJobOnce("draft", ["--batch-no", String(batchNo)]);
 
-/** Draft the Touch 2 and Touch 3 follow-ups that are due; a paid LLM pass. */
+/** Draft the Touch 2 and Touch 3 follow-ups that are due. Fixed text, no model call. */
 export const draftFollowups = () => enqueueJobOnce("followups", []);

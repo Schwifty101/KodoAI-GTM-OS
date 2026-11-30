@@ -116,6 +116,9 @@ for (const k of JOB_KINDS) {
 }
 assert.equal(runInfo("recontact")?.paid, true, "recontact spends Hunter credits");
 assert.equal(runInfo("clean")?.paid, false, "clean is free");
+assert.equal(runInfo("draft")?.paid, false, "draft is fixed text, no model call");
+assert.equal(runInfo("followups")?.paid, false, "follow-ups are fixed text, no model call");
+assert.equal(runInfo("replies")?.paid, true, "replies still use a model");
 assert.equal(runInfo("check-drafts")?.mode, "run-now", "check-drafts runs with one click");
 assert.equal(runInfo("redraft")?.mode, "elsewhere", "redraft needs a batch and runs from the Drafts page");
 assert.equal(runInfo("redraft")?.paid, false, "redraft only resets to the fixed text, no model call");
