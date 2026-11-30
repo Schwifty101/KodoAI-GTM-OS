@@ -162,7 +162,7 @@ def test_first_name_edge_cases(owner, first):
     assert render_touch1("story", owner_first_name(owner), "Glow Med Spa", "conversion_recovery")["body"].startswith(f"{first},\n\n")
 
 
-@pytest.mark.parametrize("owner", ["", "   ", None])
+@pytest.mark.parametrize("owner", ["", "   ", None, "Dr. Jane Smith", "dr. jane", "J. Smith"])  # empty, or a first word ending in a period (a title or an initial)
 def test_first_name_needs_a_name(owner):
     with pytest.raises(ValueError):
         owner_first_name(owner)
@@ -265,9 +265,10 @@ def test_run_draft_skips_a_lead_outside_the_test_vector(world, capsys, vector):
     err = capsys.readouterr().err
     assert "skipped Glow Med Spa" in err and f"vector {vector!r}" in err
     a = lead_row(db, 0)
-    assert a["status"] == "selected" and a["mailbox_id"] is None
+    assert a["status"] == "selected" and a["mailbox_id"] is None and a["approved"] is True
+    assert a["reject_reason"] == "no_touch1_text"  # shows in the Skipped list on /drafts and leaves the "to draft" count
     assert db.table("touches").select("id").eq("lead_id", a["id"]).execute().data == []
-    assert lead_row(db, 1)["status"] == "drafted"
+    assert lead_row(db, 1)["status"] == "drafted" and lead_row(db, 1)["reject_reason"] is None
 
 
 @pytest.mark.db
@@ -275,7 +276,30 @@ def test_run_draft_skips_a_lead_with_no_owner_name(world, capsys):
     db, bid, mbs = world
     db.table("leads").update({"owner_name": ""}).eq("place_id", "TEST_0").execute()
     assert run_draft(db, bid, date(2026, 11, 10), only_mailboxes=MAILBOXES(mbs)) == 1
-    assert "skipped Glow Med Spa: no owner name" in capsys.readouterr().err and lead_row(db, 0)["status"] == "selected"
+    assert "skipped Glow Med Spa: no owner name" in capsys.readouterr().err
+    assert (lead_row(db, 0)["status"], lead_row(db, 0)["reject_reason"]) == ("selected", "no_owner_name")
+
+
+@pytest.mark.db
+def test_run_draft_skips_a_lead_named_with_a_title(world, capsys):
+    db, bid, mbs = world
+    db.table("leads").update({"owner_name": "Dr. Jane Smith"}).eq("place_id", "TEST_0").execute()  # would greet "Dr.,"
+    assert run_draft(db, bid, date(2026, 11, 10), only_mailboxes=MAILBOXES(mbs)) == 1
+    assert "skipped Glow Med Spa: no owner name" in capsys.readouterr().err
+    a = lead_row(db, 0)
+    assert (a["status"], a["reject_reason"], a["mailbox_id"]) == ("selected", "no_owner_name", None)
+    assert db.table("touches").select("id").eq("lead_id", a["id"]).execute().data == []
+
+
+@pytest.mark.db
+def test_a_skipped_lead_is_drafted_and_cleared_once_it_can_be(world):
+    db, bid, mbs = world
+    db.table("leads").update({"owner_name": ""}).eq("place_id", "TEST_0").execute()
+    assert run_draft(db, bid, date(2026, 11, 10), only_mailboxes=MAILBOXES(mbs)) == 1
+    assert lead_row(db, 0)["reject_reason"] == "no_owner_name"
+    db.table("leads").update({"owner_name": "Dana W"}).eq("place_id", "TEST_0").execute()  # the owner fixed the name
+    assert run_draft(db, bid, date(2026, 11, 10), only_mailboxes=MAILBOXES(mbs)) == 1  # TEST_1 is already drafted and out of the pool
+    assert (lead_row(db, 0)["status"], lead_row(db, 0)["reject_reason"]) == ("drafted", None)
 
 
 @pytest.mark.db

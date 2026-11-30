@@ -120,9 +120,10 @@ def strip_footer(body: str) -> str:
 
 
 def owner_first_name(owner_name: str | None) -> str:
-    """First word of the owner's name; `dana` and `DANA` become `Dana`, mixed case such as `DeAnna` stays as written."""
+    """First word of the owner's name; `dana` and `DANA` become `Dana`, mixed case such as `DeAnna` stays as written.
+    No name, or a first word ending in a period (a title such as `Dr.` or an initial), raises: the lead is skipped, not greeted `Dr.,`."""
     words = (owner_name or "").split()
-    if not words:
+    if not words or words[0].endswith("."):
         raise ValueError("no owner name")
     w = words[0]
     return w.capitalize() if w.islower() or w.isupper() else w
@@ -180,14 +181,21 @@ def run_draft(db, batch_id: str | None, today: date, only_mailboxes: set[str] | 
             continue
         opener = opener_for(lead["id"])
         try:
-            d = render_touch1(opener, owner_first_name(lead["owner_name"]), lead["name"], lead.get("vector"))
+            first = owner_first_name(lead["owner_name"])
         except ValueError as e:
             _skip(lead, str(e))
-            continue  # no text for this vector, or no owner name: stays `selected`
+            db.table("leads").update({"reject_reason": "no_owner_name"}).eq("id", lead["id"]).execute()  # stays `selected` and approved; /drafts lists it as skipped
+            continue
+        try:
+            d = render_touch1(opener, first, lead["name"], lead.get("vector"))
+        except ValueError as e:
+            _skip(lead, str(e))
+            db.table("leads").update({"reject_reason": "no_touch1_text"}).eq("id", lead["id"]).execute()  # no fixed text for this vector yet
+            continue
         problems = check_draft(d["body"], 1) + check_subject(d["subject"], 1)  # safety net: the fixed texts and the checks must agree
         assign_mailbox(db, lead["id"], today, only_mailboxes)
         _store(db, lead, 1, d["subject"], _with_footer(d["body"]), d["objective"], today, "held" if problems else "drafted", problems, opener=opener)
-        db.table("leads").update({"status": Status.DRAFTED.value}).eq("id", lead["id"]).execute()
+        db.table("leads").update({"status": Status.DRAFTED.value, "reject_reason": None}).eq("id", lead["id"]).execute()  # clears an earlier skip code
         done += 1
     return done
 
