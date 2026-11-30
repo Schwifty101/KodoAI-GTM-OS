@@ -194,13 +194,13 @@ export function byAngle(leads: LeadRow[], touches: TouchRow[], batchNo?: number)
 
 const OPENER_ORDER: (string | null)[] = ["story", "builder", "story_edited", "builder_edited", null];
 
-/** Cohort per (opener of the lead's sent Touch 1, lead round); leads with no sent Touch 1 are absent. Round ascending, then story, builder, story_edited, builder_edited, null (old template), unknown tags last. */
-export function byOpener(leads: LeadRow[], touches: TouchRow[]): OpenerRow[] {
+/** Cohort per (opener of the lead's sent Touch 1, lead round); leads with no sent Touch 1 are absent. Round ascending, then story, builder, story_edited, builder_edited, null (old template), unknown tags last. A batch number keeps only that batch's leads. */
+export function byOpener(leads: LeadRow[], touches: TouchRow[], batchNo?: number): OpenerRow[] {
   const first = new Map<string, string | null>();
   for (const t of touches) if (t.touch_no === 1 && t.status === "sent" && !first.has(t.lead_id)) first.set(t.lead_id, t.opener);
   const groups = new Map<string, { opener: string | null; round: number; ls: LeadRow[] }>();
   for (const l of real(leads)) {
-    if (!first.has(l.id)) continue;
+    if (!first.has(l.id) || (batchNo !== undefined && l.batch_no !== batchNo)) continue;
     const opener = first.get(l.id) ?? null, round = l.round ?? 1;
     const k = `${round}\u0000${opener}`;
     const g = groups.get(k);

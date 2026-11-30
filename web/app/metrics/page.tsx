@@ -150,8 +150,9 @@ export default function Metrics() {
   const sp = (s: Spend | null) => spendText(s, prices);
   const bRows = batchRows(data.leads, data.touches, alloc, base);
   const batchNos = [...new Set(data.leads.flatMap((l) => (l.batch_no == null ? [] : [l.batch_no])))].sort((a, b) => b - a);
-  const angles = byAngle(data.leads, data.touches, angleBatch === "" ? undefined : Number(angleBatch));
-  const openers = byOpener(data.leads, data.touches);
+  const batchFilter = angleBatch === "" ? undefined : Number(angleBatch);
+  const angles = byAngle(data.leads, data.touches, batchFilter);
+  const openers = byOpener(data.leads, data.touches, batchFilter);
   const dies = whereLeadsDie(data.leads);
   const undated = undatedCounts(data.touches, data.leads);
   const inRange = rangeOk ? spendFrom(data.costs.filter((c) => c.day.slice(0, 10) >= from && c.day.slice(0, 10) <= to)) : {};
@@ -365,6 +366,7 @@ export default function Metrics() {
       {mLoaded && !mErr && angles.length === 0 && <p className="muted">No numbered leads yet.</p>}
 
       <h2>By opener</h2>
+      <p className="muted">The batch filter above also applies here.</p>
       {openers.length > 0 && (
         <>
           <table className="table table-cards">

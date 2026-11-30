@@ -53,8 +53,8 @@ const fromRun = [...clean.slice(clean.indexOf("def run_clean")).matchAll(/reason
 const cleanReasons = [...new Set([...fromFn, ...fromRun])];
 assert.ok(cleanReasons.length >= 9, `found ${cleanReasons.length} reasons in clean.py`);
 for (const r of cleanReasons) assert.ok(REJECT_REASONS[r], `clean.py reason ${r} has a sentence`);
-// select, draft and send codes, the Review button, and the Metrics page's own strings
-for (const r of ["no_email", "no_handoff", "suppressed", "already_contacted", "operator", "rejected, no reason", "no_buyer: owner named", "no_buyer: no owner found"])
+// select, draft (run_draft skips) and send codes, the Review button, and the Metrics page's own strings
+for (const r of ["no_email", "no_handoff", "suppressed", "already_contacted", "operator", "rejected, no reason", "no_buyer: owner named", "no_buyer: no owner found", "no_touch1_text", "no_owner_name"])
   assert.ok(REJECT_REASONS[r], `reason ${r} has a sentence`);
 for (const [r, s] of Object.entries(REJECT_REASONS)) {
   assert.ok(s.length > 10 && s.endsWith("."), `sentence for ${r} is a full sentence`);

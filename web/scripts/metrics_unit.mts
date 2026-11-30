@@ -178,6 +178,12 @@ check("allocateSpend: a null-run row lands in unattributed", same(allocateSpend(
   const un = byOpener(u, [touch(u[0].id, { opener: "zzz" }), touch(u[1].id, { opener: "builder_edited" }), touch(u[2].id, { opener: null }), touch(u[3].id, { opener: "story" }), touch(u[4].id, { opener: "aaa" })]);
   check("byOpener: no sends gives no rows", byOpener(u, []).length === 0);
   check("byOpener: an unknown opener sorts after the known ones, alphabetically", un.map((r) => r.opener).join("|") === "story|builder_edited||aaa|zzz");
+  const b3 = lead({ batch_no: 3 }), b3b = lead({ batch_no: 3 }), b4 = lead({ batch_no: 4 }), nb = lead({ batch_no: null });
+  const bt = [touch(b3.id, { opener: "story" }), touch(b3b.id, { opener: "builder" }), touch(b4.id, { opener: "story" }), touch(nb.id, { opener: "story" })];
+  const nb4 = (batchNo?: number) => byOpener([b3, b3b, b4, nb], bt, batchNo).map((r) => `${r.opener}/${r.leads}`).join();
+  check("byOpener: a batch number keeps only that batch's leads", nb4(3) === "story/1,builder/1" && nb4(4) === "story/1");
+  check("byOpener: a batch number with no leads gives no rows", nb4(9) === "");
+  check("byOpener: undefined keeps all leads, numbered or not", nb4() === "story/3,builder/1" && nb4(undefined) === nb4());
 }
 
 // Where leads die

@@ -49,7 +49,7 @@ export const statusKind = (status: string | null | undefined): BadgeKind => (bla
 
 /**
  * Plain sentence per reject reason. Sources: gtm/clean.py (clean_decision, run_clean), gtm/select.py (select_decision, blocked_reason),
- * the Review page ("operator"), gtm/sheet_verify.py, and the strings web/lib/metrics.ts whereLeadsDie builds.
+ * gtm/draft.py (run_draft skips), the Review page ("operator"), gtm/sheet_verify.py, and the strings web/lib/metrics.ts whereLeadsDie builds.
  */
 export const REJECT_REASONS: Record<string, string> = {
   closed: "The business is marked permanently closed.",
@@ -71,6 +71,8 @@ export const REJECT_REASONS: Record<string, string> = {
   "rejected, no reason": "Rejected, and no reason was saved.",
   "no_buyer: owner named": "No verified email, although the owner is named.",
   "no_buyer: no owner found": "No owner could be found.",
+  no_touch1_text: "There is no fixed first email for its angle yet.",
+  no_owner_name: "The owner's name is missing, or starts with a title such as Dr.",
 };
 
 /** Plain sentence for a reject reason; "n/a" when empty, the raw value with underscores as spaces when unknown. */

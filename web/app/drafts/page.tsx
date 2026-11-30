@@ -45,13 +45,13 @@ export default function Drafts() {
   const [body, setBody] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
-  const [toDraft, setToDraft] = useState<[number, number][]>([]); // [outreach batch_no, approved leads still undrafted]
+  const [toDraft, setToDraft] = useState<[number, number][]>([]); // [outreach batch_no, approved leads still undrafted]; a skipped lead (reject_reason set) is listed under Held and skipped
   const rows = useRef<DraftTouch[]>([]); // latest load, read when the sample is drawn
 
   const loadToDraft = useCallback(async () => {
     try {
       const r = await fetchAll<{ batch_no: number }>((a, b) =>
-        supabase.from("leads").select("batch_no").eq("status", "selected").eq("approved", true).not("batch_no", "is", null).order("id").range(a, b));
+        supabase.from("leads").select("batch_no").eq("status", "selected").eq("approved", true).is("reject_reason", null).not("batch_no", "is", null).order("id").range(a, b));
       const c = new Map<number, number>();
       r.forEach((x) => c.set(x.batch_no, (c.get(x.batch_no) ?? 0) + 1));
       setToDraft([...c].sort((a, b) => a[0] - b[0]));
@@ -147,7 +147,7 @@ export default function Drafts() {
       {msg && <p className="msg" role="status">{msg}</p>}{err && <p className="err" role="alert">{err}</p>}
 
       <Section title="Write drafts" count={toDraftTotal} defaultOpen={toDraft.length > 0}>
-        <p>Writing drafts asks the AI to write the first email for each approved lead. Nothing is sent.</p>
+        <p>Writing drafts fills in the fixed first email for each approved lead. Nothing is sent.</p>
         {toDraft.map(([no, n]) => (
           <div className="bar" key={no}>
             <button onClick={() => draftNow(no, n)}>Write drafts for {batchLabel(no)}</button>
