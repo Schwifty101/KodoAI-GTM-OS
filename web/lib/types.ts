@@ -52,7 +52,7 @@ export type TouchStatus = "drafted" | "held" | "edited" | "approved" | "schedule
 export type Touch = {
   id: string; lead_id: string; touch_no: number; status: TouchStatus; subject: string | null; body: string | null; objective: string | null;
   scheduled_for: string | null; sent_at: string | null; outcome: string | null;
-  send_at: string | null; approved_at: string | null; problems: string[]; gmail_thread_id: string | null;
+  send_at: string | null; approved_at: string | null; problems: string[]; gmail_thread_id: string | null; opener: string | null;
   leads: { name: string; owner_email: string | null; status: string; mailbox_id: string | null } | null;
 };
 
