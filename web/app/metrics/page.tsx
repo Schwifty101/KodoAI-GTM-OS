@@ -16,11 +16,12 @@ import { batchBase, fillLabel, loadBatchNos, type BatchNoRow } from "@/lib/batch
 import { COLS, DASH_LEAD_SELECT, batchLabel, costRows, dashboardRows, pct, type DashLead, type Funnel } from "@/lib/dashboard";
 import type { BatchMetrics } from "@/lib/types";
 import {
-  addSpend, allocateSpend, batchRows, byAngle, hint0017, historyRows, isTestLead, isTestRun, perUnit, previousRange, pricedUsd, spendFrom, undatedCounts, whereLeadsDie,
+  addSpend, allocateSpend, batchRows, byAngle, byOpener, hint0017, historyRows, isTestLead, isTestRun, perUnit, previousRange, pricedUsd, spendFrom, undatedCounts, whereLeadsDie,
   type CostDay, type Grain, type HistoryRow, type LeadRow, type Prices, type Spend, type TouchRow,
 } from "@/lib/metrics";
 import { batchFunnelChart, chartMoney, costBars, dieRows, historyChart, metricsHeader, providerBars, providerLabel, unpricedText } from "@/lib/metricsCharts";
 import { loadMetricsData } from "@/lib/metricsData";
+import { openerLabel } from "@/lib/openers";
 import { loadHistoryData } from "@/lib/historyData";
 import { earlierBatches, longDate, type LedgerRow } from "@/lib/historyRows";
 import { defaultFrom, kOf, money, spendText } from "@/lib/metricsFormat";
@@ -150,6 +151,7 @@ export default function Metrics() {
   const bRows = batchRows(data.leads, data.touches, alloc, base);
   const batchNos = [...new Set(data.leads.flatMap((l) => (l.batch_no == null ? [] : [l.batch_no])))].sort((a, b) => b - a);
   const angles = byAngle(data.leads, data.touches, angleBatch === "" ? undefined : Number(angleBatch));
+  const openers = byOpener(data.leads, data.touches);
   const dies = whereLeadsDie(data.leads);
   const undated = undatedCounts(data.touches, data.leads);
   const inRange = rangeOk ? spendFrom(data.costs.filter((c) => c.day.slice(0, 10) >= from && c.day.slice(0, 10) <= to)) : {};
@@ -361,6 +363,28 @@ export default function Metrics() {
         </table>
       )}
       {mLoaded && !mErr && angles.length === 0 && <p className="muted">No numbered leads yet.</p>}
+
+      <h2>By opener</h2>
+      {openers.length > 0 && (
+        <>
+          <table className="table table-cards">
+            <thead>
+              <tr><th>Opener</th><th>Round</th><th>Leads</th><th>Sent</th><th>Bounced</th><th>Replied</th><th>Positive</th><th>Booked</th></tr>
+            </thead>
+            <tbody>
+              {openers.map((o) => (
+                <tr key={`${o.round}|${o.opener}`}>
+                  <td data-label="Opener">{openerLabel(o.opener)}</td><td data-label="Round">Round {o.round}</td><td data-label="Leads">{o.leads}</td><td data-label="Sent">{kOf(o.sent, o.leads)}</td>
+                  <td data-label="Bounced">{kOf(o.bounced, o.sent)}</td><td data-label="Replied">{kOf(o.replied, o.delivered)}</td>
+                  <td data-label="Positive">{kOf(o.positive, o.delivered)}</td><td data-label="Booked">{kOf(o.booked, o.delivered)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted">Small numbers: judge by what replies say, not only by counts.</p>
+        </>
+      )}
+      {mLoaded && !mErr && openers.length === 0 && <p className="muted">No first emails have been sent yet, so there is nothing to compare.</p>}
 
       <h2>All the numbers</h2>
       <Section title="Details">

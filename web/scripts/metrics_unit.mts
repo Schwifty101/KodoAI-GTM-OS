@@ -1,7 +1,7 @@
 // Pure-logic checks for web/lib/metrics.ts. No database, no network.
 // Run: cd web && npx tsx scripts/metrics_unit.mts (also under TZ=Asia/Karachi and TZ=America/Los_Angeles)
 import {
-  addSpend, allocateSpend, batchRows, byAngle, cohort, dropTestRuns, historyRows, isOwner, isPositive, isReplied, isTestLead, isTestRun,
+  addSpend, allocateSpend, batchRows, byAngle, byOpener, cohort, dropTestRuns, historyRows, isOwner, isPositive, isReplied, isTestLead, isTestRun,
   hint0017, perUnit, periodRange, periodStart, previousRange, pricedUsd, rate, spendFrom, undatedCounts, whereLeadsDie,
   type CostDay, type LeadRow, type Spend, type TouchRow,
 } from "../lib/metrics";
@@ -15,10 +15,10 @@ function check(name: string, cond: boolean) {
 let n = 0;
 const lead = (o: Partial<LeadRow> = {}): LeadRow => ({
   id: `l${++n}`, place_id: `P${n}`, batch_id: null, batch_no: null, status: "sent", vector: null, signal_led: false,
-  owner_name: null, owner_email: null, email_verified: null, reject_reason: null, created_at: "2026-11-01T12:00:00Z", booked_at: null, ...o,
+  owner_name: null, owner_email: null, email_verified: null, reject_reason: null, created_at: "2026-11-01T12:00:00Z", booked_at: null, round: 1, ...o,
 });
 const touch = (lead_id: string, o: Partial<TouchRow> = {}): TouchRow => ({
-  lead_id, touch_no: 1, status: "sent", sent_at: "2026-11-02T12:00:00Z", outcome: null, outcome_at: null, ...o,
+  lead_id, touch_no: 1, status: "sent", sent_at: "2026-11-02T12:00:00Z", outcome: null, outcome_at: null, opener: null, ...o,
 });
 const owner = { owner_name: "Ann", owner_email: "ann@x.com", email_verified: true };
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
@@ -141,6 +141,43 @@ check("allocateSpend: a null-run row lands in unattributed", same(allocateSpend(
   check("byAngle: groups by vector and lane", key === "(none)/relevance-led/1/1,laser/relevance-led/1/0,laser/signal-led/1/1");
   check("byAngle: signal_led false is relevance-led", rows.filter((r) => r.lane === "relevance-led").length === 2);
   check("byAngle: a batch filter keeps only that batch", byAngle([a, b, c, d, e], ts, 4).map((r) => r.vector).join() === "(none)");
+}
+
+// By opener
+{
+  const s1 = lead({ status: "replied" }), s2 = lead(), b1 = lead({ status: "bounced" }), b2 = lead({ status: "booked" }), se = lead(), old = lead(), r2 = lead({ round: 2 }), r2s = lead({ round: 2 });
+  const noSend = lead({ status: "drafted" }), t2only = lead(), test = lead({ place_id: "TEST_o", status: "replied" }), nullRound = lead({ round: null });
+  const ts = [
+    touch(s1.id, { opener: "story", outcome: "positive" }), touch(s2.id, { opener: "story" }),
+    touch(b1.id, { opener: "builder", outcome: "bounce" }), touch(b2.id, { opener: "builder" }),
+    touch(se.id, { opener: "story_edited" }), touch(old.id, { opener: null }),
+    touch(r2.id, { opener: "story" }), touch(r2s.id, { opener: "builder_edited" }),
+    touch(noSend.id, { opener: "story", status: "approved", sent_at: null }),
+    touch(t2only.id, { touch_no: 2, opener: "story" }), touch(test.id, { opener: "story" }), touch(nullRound.id, { opener: "story" }),
+  ];
+  const all = [old, r2s, b2, se, r2, b1, noSend, t2only, test, s2, nullRound, s1];
+  const rows = byOpener(all, ts);
+  const key = rows.map((r) => `${r.round}/${r.opener}/${r.leads}`).join(",");
+  check("byOpener: round ascending, then story, builder, story_edited, builder_edited, null; absent, test and missing-round leads handled",
+    key === "1/story/3,1/builder/2,1/story_edited/1,1/null/1,2/story/1,2/builder_edited/1");
+  check("byOpener: a lead with no sent Touch 1 or only a Touch 2 is absent, and a test lead is dropped", rows.reduce((a, r) => a + r.leads, 0) === 9);
+  check("byOpener: two arms get separate rows with their own counts",
+    rows.find((r) => r.round === 1 && r.opener === "story")!.sent === 3 && rows.find((r) => r.round === 1 && r.opener === "builder")!.sent === 2);
+  check("byOpener: story_edited is its own row", rows.find((r) => r.opener === "story_edited")!.leads === 1);
+  check("byOpener: a null opener is one row", rows.filter((r) => r.opener === null).length === 1);
+  check("byOpener: round 2 is apart from round 1 with the same opener", rows.filter((r) => r.opener === "story").map((r) => r.round).join() === "1,2");
+  check("byOpener: a missing round counts as 1", rows.find((r) => r.round === 1 && r.opener === "story")!.leads === 3);
+  const grp = (round: number, op: string | null) => all.filter((l) => !isTestLead(l.place_id) && (l.round ?? 1) === round && ts.some((t) => t.lead_id === l.id && t.touch_no === 1 && t.status === "sent" && t.opener === op));
+  check("byOpener: counts per row equal cohort of that group", rows.every((r) => {
+    const { opener, round, leads, ...c } = r;
+    return leads === grp(round, opener).length && JSON.stringify(c) === JSON.stringify(cohort(grp(round, opener), ts));
+  }));
+  const bl = rows.find((r) => r.opener === "builder")!;
+  check("byOpener: bounced and delivered per row", bl.sent === 2 && bl.bounced === 1 && bl.delivered === 1 && rows.find((r) => r.opener === "story" && r.round === 1)!.positive === 1);
+  const u = [lead(), lead(), lead(), lead(), lead()];
+  const un = byOpener(u, [touch(u[0].id, { opener: "zzz" }), touch(u[1].id, { opener: "builder_edited" }), touch(u[2].id, { opener: null }), touch(u[3].id, { opener: "story" }), touch(u[4].id, { opener: "aaa" })]);
+  check("byOpener: no sends gives no rows", byOpener(u, []).length === 0);
+  check("byOpener: an unknown opener sorts after the known ones, alphabetically", un.map((r) => r.opener).join("|") === "story|builder_edited||aaa|zzz");
 }
 
 // Where leads die

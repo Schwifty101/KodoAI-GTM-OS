@@ -3,9 +3,9 @@
 export type Grain = "day" | "week" | "month" | "quarter";
 export type LeadRow = {
   id: string; place_id: string; batch_id: string | null; batch_no: number | null; status: string; vector: string | null; signal_led: boolean;
-  owner_name: string | null; owner_email: string | null; email_verified: boolean | null; reject_reason: string | null; created_at: string; booked_at: string | null;
+  owner_name: string | null; owner_email: string | null; email_verified: boolean | null; reject_reason: string | null; created_at: string; booked_at: string | null; round: number | null;
 };
-export type TouchRow = { lead_id: string; touch_no: number; status: string; sent_at: string | null; outcome: string | null; outcome_at: string | null };
+export type TouchRow = { lead_id: string; touch_no: number; status: string; sent_at: string | null; outcome: string | null; outcome_at: string | null; opener: string | null };
 export type CostDay = { day: string; provider: string; run_id: string | null; units: number; usd: number };
 export type RunRow = { id: string; name: string; created_at: string };
 export type Prices = { hunter: number; prospeo: number; serper: number };
@@ -14,6 +14,7 @@ export type Cohort = { sent: number; bounced: number; delivered: number; replied
 export type Allocation = { byBatchNo: Map<number, Spend>; notNumbered: Spend; noOwners: Spend; unattributed: Spend };
 export type BatchRow = Cohort & { batch_no: number; fill: number; base: number; owners: number; spend: Spend };
 export type AngleRow = { vector: string; lane: "signal-led" | "relevance-led"; leads: number } & Cohort;
+export type OpenerRow = { opener: string | null; round: number; leads: number } & Cohort;
 export type HistoryRow = { start: string; scraped: number; owners: number; touch1: number; followups: number; bounces: number; replies: number; booked: number; spend: Spend };
 
 const REPLY_STATUSES = ["replied", "unsubscribed", "booked"];
@@ -189,6 +190,26 @@ export function byAngle(leads: LeadRow[], touches: TouchRow[], batchNo?: number)
   return [...groups.values()]
     .sort((a, b) => (a.vector < b.vector ? -1 : a.vector > b.vector ? 1 : a.lane < b.lane ? -1 : a.lane > b.lane ? 1 : 0))
     .map(({ vector, lane, ls }) => ({ vector, lane, leads: ls.length, ...cohort(ls, touches) }));
+}
+
+const OPENER_ORDER: (string | null)[] = ["story", "builder", "story_edited", "builder_edited", null];
+
+/** Cohort per (opener of the lead's sent Touch 1, lead round); leads with no sent Touch 1 are absent. Round ascending, then story, builder, story_edited, builder_edited, null (old template), unknown tags last. */
+export function byOpener(leads: LeadRow[], touches: TouchRow[]): OpenerRow[] {
+  const first = new Map<string, string | null>();
+  for (const t of touches) if (t.touch_no === 1 && t.status === "sent" && !first.has(t.lead_id)) first.set(t.lead_id, t.opener);
+  const groups = new Map<string, { opener: string | null; round: number; ls: LeadRow[] }>();
+  for (const l of real(leads)) {
+    if (!first.has(l.id)) continue;
+    const opener = first.get(l.id) ?? null, round = l.round ?? 1;
+    const k = `${round}\u0000${opener}`;
+    const g = groups.get(k);
+    if (g) g.ls.push(l); else groups.set(k, { opener, round, ls: [l] });
+  }
+  const rank = (o: string | null) => { const i = OPENER_ORDER.indexOf(o); return i < 0 ? OPENER_ORDER.length : i; };
+  return [...groups.values()]
+    .sort((a, b) => a.round - b.round || rank(a.opener) - rank(b.opener) || (a.opener! < b.opener! ? -1 : a.opener! > b.opener! ? 1 : 0))
+    .map(({ opener, round, ls }) => ({ opener, round, leads: ls.length, ...cohort(ls, touches) }));
 }
 
 /** Rejected by reason and no_buyer split by whether an owner was named; descending by n, then reason. */
