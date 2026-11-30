@@ -31,5 +31,5 @@ Status: **DECIDED 2026-11-30 and built on branch `touch1-rewrite` (not merged, n
 - Touch 1 is fixed text, no model call. Two openers, `story` and `builder`, are assigned per lead (about 50/50) and stored in `touches.opener`, so Metrics "By opener" can compare them. First test: `conversion_recovery` only.
 - Only facts the owner confirmed may appear (spec section 3). No named client, no "we've worked with", no result or number.
 - Touch 3 is a plain goodbye with a question. Touch 2 is one question.
-- The 29 Batch 03 contacts with a delivered, non-role email can be re-approached early as round 2 (spec section 5.8). `recontact_on` stays the owner's switch.
+- Up to 29 contacts (27 expected after the decision-maker check; one is a provider, one other is not a decision-maker) from Batch 03 with a delivered, non-role email can be re-approached early as round 2 (spec section 5.8). `recontact_on` stays the owner's switch.
 - Not decided here: a third opener, a signal line in the email, a law-firm batch. They wait for the first results.

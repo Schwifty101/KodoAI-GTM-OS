@@ -8,6 +8,11 @@ Read section 0, then `CLAUDE.md`. Section 0 is the current state and is enough t
 
 ### (a) Status (2026-11-29; this block wins over the dated notes below)
 
+> **WARNING: the VM still runs the OLD drafter until the `touch1-rewrite` branch is merged and deployed (queue idle).**
+> Until then do NOT press Write drafts in the UI and do NOT press Resume on autopilot. The old drafter writes the old model-written Touch 1
+> (with the "We've worked with" line), and the old `check-drafts` holds owner edits with `missing_credibility`.
+> Draft from the Mac on this branch instead: `uv run python -m gtm.cli draft --batch-no N`.
+
 | Area | Status |
 |---|---|
 | Plans 1-5 (settings, budget caps, jobs queue, cloud worker, scrape and batches, drafts and sending, sheet import) | BUILT, merged, deployed on the VM |
@@ -17,8 +22,8 @@ Read section 0, then `CLAUDE.md`. Section 0 is the current state and is enough t
 | Plan 9 recontact policy | BUILT, deployed with `recontact_on` OFF. Migration 0018 applied; backfill applied 2026-11-28: 234 ledger rows (215 no_reply, 11 do_not_contact, 6 bounce, 1 replied, 1 auto_reply); `suppression` untouched (522 rows) |
 | Autopilot, yield-aware walk, Serper key fallback, unique open-job index (migration 0016) | BUILT, deployed. Autopilot is ON but idle at `paused: out of credits` (all 4 Hunter free keys spent; resets next month; set the limit before pressing Resume, default form value is $2, stored $15) |
 | UI redesign (2026-11-28) | BUILT, pushed: design system, display settings, all 11 pages. Spec `docs/superpowers/specs/2026-11-28-ui-usability-design.md` |
-| First real send | NOT DONE. `sending_on` OFF. 75 selected leads await the owner's approval on `/review` (63 Batch 03, 12 Batch 04); the approved drafts that still carry the old Touch 1 text are replaced by `scripts/replace_old_touch1.py` (owner runs `--confirm`, then approves them again) |
-| Email copy and angle strategy | DECIDED 2026-11-30 and BUILT on branch `touch1-rewrite` (not merged, not pushed, not deployed). Touch 1 is fixed text with two openers (`story`, `builder`) tagged in `touches.opener`; Touch 2 and 3 are fixed text; no named clients; Metrics "By opener"; early re-contact of Batch 03 (`release-early`, `recontact --only-source-ref`); one-off `scripts/replace_old_touch1.py`. Migration 0019 (`touches.opener`) is applied (owner's yes 2026-11-30); the deployed worker does not use it until the deploy. Spec `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`, plan `docs/superpowers/plans/2026-11-30-touch1-rewrite.md`, summary `docs/NEXT-email-strategy.md` |
+| First real send | NOT DONE. `sending_on` OFF. 75 selected leads await the owner's approval on `/review` (63 Batch 03, 12 Batch 04); the replace script was RUN on 2026-11-30 at the owner's request (4 old drafts replaced and back to `drafted`, unapproved; 1 capacity draft cancelled and its lead back in the selected pool), and Batch 03 was drafted on the Mac with the new text the same day (62 new drafts plus the 4 replaced; 2 capacity leads skipped; 38 story and 28 builder; all with no check problems). The owner now reviews on `/drafts` and approves. The 2 skipped capacity leads have no `reject_reason` yet (drafted before that fix); the next `draft --batch-no 3` marks them `no_touch1_text`, so `/drafts` lists them under Skipped |
+| Email copy and angle strategy | DECIDED 2026-11-30 and BUILT on branch `touch1-rewrite` (not merged, not pushed, not deployed). Touch 1 is fixed text with two openers (`story`, `builder`) tagged in `touches.opener`; Touch 2 and 3 are fixed text; no named clients; Metrics "By opener" (follows the batch filter of the Angles table); early re-contact of Batch 03 (`release-early`, `recontact --only-source-ref`); one-off `scripts/replace_old_touch1.py`. Migration 0019 (`touches.opener`) is applied (owner's yes 2026-11-30); the deployed worker does not use it until the deploy. Spec `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`, plan `docs/superpowers/plans/2026-11-30-touch1-rewrite.md`, summary `docs/NEXT-email-strategy.md` |
 
 Plans: `docs/superpowers/plans/` (roadmap `2026-11-12-gtm-os-roadmap.md`; Plans 6-9 and the UI spec are dated 2026-11-24 to 2026-11-28). Design: `docs/superpowers/specs/2026-11-12-gtm-os-operating-layer-design.md`.
 
@@ -128,10 +133,10 @@ Concise answers; no assumptions; verify before claiming; one question at a time 
 
 ### (i) First steps for the next session, in order
 
-1. Read the new Touch 1 text (spec section 5.1) and Touch 3 (section 5.4). If it is right, run `PYTHONPATH=. uv run python scripts/replace_old_touch1.py` (dry run), then with `--confirm`. It puts the unsent old-text drafts back to the fixed text. Approve the 4 replaced drafts again in the UI.
+1. The owner reviews the Batch 03 drafts on `/drafts` (sample first, edit in place if needed) and approves them. The replace script already ran on 2026-11-30 (4 old drafts replaced and back to `drafted`, unapproved; 1 capacity draft cancelled, its lead back in the selected pool) and Batch 03 was drafted on the Mac the same day (66 drafts, 38 story and 28 builder, 2 capacity leads skipped). Do not run `scripts/replace_old_touch1.py` again.
 2. Deploy only with the queue idle, and only after the owner says yes (the branch is not merged). A queued `redraft` job that still carries the old instruction argument fails cleanly after the deploy.
 3. Owner approves leads on `/review`, decides the footer (opt-out line, postal address), then starts the first real send himself (ramp 20, +3 a day). Batch 03 follow-ups (Touch 2 and 3) were never sent: plan them.
-4. `recontact_on` is the owner's switch, off until he decides. The 29 Batch 03 contacts are the early-release set (`release-early --source-ref Batch03`); the role-address Batch 03 row passes 60 days about 2026-12-16, after which a Batch-03-only `recontact` run with allowance 0 refuses until that row is handled.
+4. `recontact_on` is the owner's switch, off until he decides. Up to 29 contacts (27 expected after the decision-maker check; one is a provider, one other is not a decision-maker) are the early-release set (`release-early --source-ref Batch03`); the `recontact_early_release` list is never emptied after use, which is safe (a round-2 lead's own sent touches go through the normal days test); the role-address Batch 03 row passes 60 days about 2026-12-16, after which a Batch-03-only `recontact` run with allowance 0 refuses until that row is handled.
 5. Hunter reset next month: set the autopilot limit, press Resume.
 6. Outside this repo: the Notion tracker page and the ChatGPT project copies of the `MedSpa/` files may still carry the old "We've worked with ..." line and need the owner's edit or re-upload. The kodoai.xyz website claims are also outside this repo.
 
@@ -195,7 +200,7 @@ All Python is run as `uv run python -m gtm.cli <pass>` from the repo root. Lead 
 | `gtm/signals.py` | `fetch_evidence` (13 site paths, booking platform detection), `validate_signal`, `judge_to_signal`, `run_signals` |
 | `gtm/select.py` | `select_decision`, `blocked_reason`, `_blocklists`, `run_select` (model writes only the one-line reason, with a code fallback) |
 | `gtm/mailboxes.py` | `assign_mailbox` (sticky, least-loaded, optional restriction) |
-| `gtm/draft.py` | `check_draft` (mechanical writing rules, `past_work_claim`), `opener_for`, `render_touch1` (fixed text, no model call), `build_followup`, `footer`, `run_draft` (needs `approved=true`; skips non-`conversion_recovery` leads), `run_followups` |
+| `gtm/draft.py` | `check_draft` (mechanical writing rules, `past_work_claim`), `opener_for`, `render_touch1` (fixed text, no model call), `build_followup`, `footer`, `run_draft` (needs `approved=true`; skips non-`conversion_recovery` leads and names that are empty or start with a title such as `Dr.`, marking them `reject_reason` `no_touch1_text` or `no_owner_name`; they stay `selected` and show as Skipped on `/drafts`), `run_followups` |
 | `gtm/gmail.py` | OAuth, `create_draft`, `send_draft`, `parse_message`, `thread_messages`, `recent_bounces` |
 | `gtm/send.py` | `allowance`, `should_pause`, `send_tick` (the one sender, run by the worker on its own thread; see CLAUDE.md, Sending) |
 | `gtm/replies.py` | `classify_reply` (rules first: bounce, auto-reply, opt-out; then `local_kind`: bare-decline allow-list `NEG_FULL` and positive cues; the model decides the rest), `apply_reply` (negative: suppression reason `not-interested`), `run_replies` |
