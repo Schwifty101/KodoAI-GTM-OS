@@ -12,6 +12,7 @@ Read section 0, then `CLAUDE.md`. Section 0 is the current state and is enough t
 > Until then do NOT press Write drafts in the UI and do NOT press Resume on autopilot. The old drafter writes the old model-written Touch 1
 > (with the "We've worked with" line), and the old `check-drafts` holds owner edits with `missing_credibility`.
 > Draft from the Mac on this branch instead: `uv run python -m gtm.cli draft --batch-no N`.
+> Until the deploy also do NOT edit a draft on `/drafts` and do NOT press Reset: both queue a job on the VM, which still runs the old checks and would hold the new text with `missing_credibility`. Approving drafts is safe (it only writes to the database). Read and approve; deploy before editing.
 
 | Area | Status |
 |---|---|
