@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# No secrets and no .env here. Tests marked `db` hit the real database, so they never run in CI.
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        working-directory: web
+        run: npm ci
+      - name: Checks (tsc, unit scripts, time-zone runs)
+        working-directory: web
+        run: bash scripts/ci-check.sh
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      UV_PYTHON: "3.14"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --frozen
+      - name: Tests (not db)
+        # Dummy values, not real: some test files build a database client when they load.
+        # Nothing listens on this address, and every db-marked test is deselected.
+        env:
+          SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_SECRET_KEY: ci-dummy-not-a-real-key
+        run: uv run pytest -q -m "not db"

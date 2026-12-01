@@ -275,6 +275,7 @@ def test_full_batch_rule_follows_target():
     assert decide(S(target=50, current_fill=ap._fill(60, 50), tiles_left=True)).enqueue[0] == "walk"
 
 
+@pytest.mark.db
 def test_open_job_returns_before_any_scan(world, monkeypatch):
     db, bid, cfg = world
     db.table("jobs").insert({"kind": "draft", "status": "queued", "run_after": (NOW + timedelta(days=3650)).isoformat(), "payload": {"argv": ["--batch", bid], "test": "ap"}}).execute()
