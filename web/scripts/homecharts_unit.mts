@@ -36,7 +36,7 @@ check("sendsPerDay: crosses a month and year", jan[3].name === "Thu 31 Dec" && j
 check("sendsPerDay: a last argument changes the number of days", sendsPerDay([], noon, 3).length === 3);
 
 // batchBars: numbered, drafts written (drafted or further), first emails sent (sent or further)
-const b: OutreachBatch = { batch_no: 3, leads: 37, base: 32, selected: 20, approved: 0, drafted: 5, sent: 2, replied: 1 };
+const b: OutreachBatch = { batch_no: 3, leads: 37, base: 32, selected: 20, approved: 0, drafted: 5, sent: 2, replied: 1, skipped: 0, skippedBy: {} };
 const bars = batchBars(b);
 check("batchBars: three bars with plain labels", bars !== null && bars.map((x) => x.label).join("|") === "Numbered into the batch|Drafts written|First emails sent");
 check("batchBars: drafts and sends count leads that moved on", bars!.map((x) => x.value).join(",") === "37,8,3");

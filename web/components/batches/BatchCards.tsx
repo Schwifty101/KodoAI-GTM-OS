@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/Card";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { BATCH_SIZE, batchState, batchTitle, money, type BatchCard } from "@/lib/batches";
+import { BATCH_SIZE, batchState, batchTitle, money, skippedLine, type BatchCard } from "@/lib/batches";
 import css from "./batches.module.css";
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -25,6 +25,7 @@ export function BatchCards({ cards }: { cards: BatchCard[] }) {
               </>
             )}
             {b.base > 0 && <p className="muted">{b.base} of the numbered leads are already in this batch outside the OS (Notion). The OS only counts them.</p>}
+            {b.skipped > 0 && <p className="muted">{skippedLine(b)}</p>}
             <details className={css.more}>
               <summary>Counts and spend</summary>
               <ul>

@@ -7,7 +7,7 @@ import type { JobRow } from "../lib/runnow";
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://127.0.0.1:1";
 process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "unit-test-key";
 const {
-  argvWords, autopilotWords, batchCards, batchNext, batchState, batchesSummary, isEmptyRun, jobStatusInfo, limitInputs, outreachRows, retryArgv, retryOpen, retryWhy,
+  argvWords, autopilotWords, batchCards, batchNext, batchState, batchesSummary, isEmptyRun, jobStatusInfo, limitInputs, outreachRows, retryArgv, retryOpen, retryWhy, skippedLine,
   money, runOrdinals, runTitle, shortDate, shortDateTime,
 } = await import("../lib/batches");
 
@@ -46,6 +46,24 @@ const mixed = outreachRows([...lots(97, "drafted"), ...lots(1, "selected"), ...l
 assert.deepEqual([mixed[0].selected, mixed[0].approved], [1, 1], "only the selected leads WITH a reject_reason are left out of the counts");
 assert.equal(batchState(mixed[0]).state, "Drafting", "one real selected lead keeps the batch Drafting");
 assert.equal(outreachRows([{ batch_no: 5, status: "drafted", approved: true, reject_reason: "no_touch1_text" }])[0].drafted, 1, "reject_reason only matters for selected leads");
+
+// skipped count and reasons: only selected leads with a reject_reason, so a card's numbers add up to its leads
+assert.equal(skipRows[0].skipped, 2, "two selected leads with a reject_reason are skipped");
+assert.deepEqual(skipRows[0].skippedBy, { no_touch1_text: 2 }, "reasons grouped with counts");
+assert.equal(plain[0].skipped, 0, "no reject_reason: nothing skipped"); assert.deepEqual(plain[0].skippedBy, {}, "no reasons");
+assert.equal(outreachRows([{ batch_no: 5, status: "sent", approved: true, reject_reason: "no_touch1_text" }])[0].skipped, 0, "a sent lead with a reject_reason is not skipped");
+assert.equal(outreachRows([{ batch_no: 5, status: "drafted", approved: true, reject_reason: "no_touch1_text" }])[0].skipped, 0, "a drafted lead with a reject_reason is not skipped");
+assert.equal(outreachRows([], { 6: 4 })[0].skipped, 0, "a base-only batch has none");
+assert.deepEqual([mixed[0].skipped, mixed[0].skippedBy], [2, { no_touch1_text: 1, already_contacted: 1 }], "several reasons, one each");
+assert.equal(batchCards(skipRows, new Map())[0].skipped, 2, "batchCards keeps the skipped count");
+assert.equal(batchState(skipRows[0]).line, "100 of 100 numbered, 98 drafted, 0 sent", "the state rules are unchanged");
+
+// skippedLine: one plain sentence for the card, empty when nothing was skipped
+assert.equal(skippedLine(plain[0]), "", "nothing skipped, no line");
+assert.equal(skippedLine(skipRows[0]), "2 leads skipped: There is no fixed first email for its angle yet.");
+assert.equal(skippedLine(outreachRows([{ batch_no: 5, status: "selected", approved: false, reject_reason: "no_owner_name" }])[0]), "1 lead skipped: The owner's name is missing, or starts with a title such as Dr.");
+const many = outreachRows([...lots(1, "selected", { reject_reason: "no_owner_name" }), ...lots(2, "selected", { reject_reason: "no_touch1_text" })]);
+assert.equal(skippedLine(many[0]), "3 leads skipped: There is no fixed first email for its angle yet; The owner's name is missing, or starts with a title such as Dr.", "joined with a semicolon, most common first");
 
 // retryWhy: paused_budget is its own label; queued or running wins; blocked comes last
 const RA = retryArgv("B1");

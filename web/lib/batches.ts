@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 import { fetchAll } from "./fetchAll";
 import { enqueueJobOnce } from "./actions";
 import { CONFIRM_KINDS, baseKind, isConfirmFlag, type JobRow } from "./runnow";
-import { humanize, type BadgeKind } from "./labels";
+import { humanize, rejectReason, type BadgeKind } from "./labels";
 import type { Job, SpendRow } from "./types";
 
 export const BATCH_SIZE = 100;
@@ -21,25 +21,28 @@ export function batchBase(v: unknown): Record<number, number> {
   return Object.fromEntries(Object.entries(o).filter(([k, n]) => Number.isInteger(Number(k)) && typeof n === "number").map(([k, n]) => [Number(k), n as number]));
 }
 
-export type OutreachBatch = { batch_no: number; leads: number; base: number; selected: number; approved: number; drafted: number; sent: number; replied: number };
+export type OutreachBatch = { batch_no: number; leads: number; base: number; selected: number; approved: number; drafted: number; sent: number; replied: number; skipped: number; skippedBy: Record<string, number> };
 
 /**
  * One row per batch of 100, newest first. `leads` is the fill: OS-numbered leads plus the batch_base share (a batch that holds only base leads still gets a row).
  * Counts are by lead status: `approved` is the part of `selected` already approved (drafting makes a lead `drafted`); `replied` includes booked.
- * A `selected` lead with a reject_reason (no_touch1_text, no_owner_name, already_contacted) was skipped by the drafter: it still counts as numbered but is not waiting for a draft, so it is not in `selected` or `approved`.
+ * A `selected` lead with a reject_reason (no_touch1_text, no_owner_name, already_contacted) was skipped by the drafter: it still counts as numbered but is not waiting for a draft, so it is not in `selected` or `approved`: `skipped` counts those leads (`skippedBy` per reject_reason) so a card's numbers add up to `leads`.
  */
 export function outreachRows(leads: { batch_no: number; status: string; approved: boolean; reject_reason?: string | null }[], base: Record<number, number> = {}): OutreachBatch[] {
   const rows = new Map<number, OutreachBatch>();
   const row = (n: number) => {
     let r = rows.get(n);
-    if (!r) rows.set(n, r = { batch_no: n, leads: base[n] ?? 0, base: base[n] ?? 0, selected: 0, approved: 0, drafted: 0, sent: 0, replied: 0 });
+    if (!r) rows.set(n, r = { batch_no: n, leads: base[n] ?? 0, base: base[n] ?? 0, selected: 0, approved: 0, drafted: 0, sent: 0, replied: 0, skipped: 0, skippedBy: {} });
     return r;
   };
   for (const n of Object.keys(base)) row(Number(n));
   for (const l of leads) {
     const r = row(l.batch_no);
     r.leads++;
-    if (l.status === "selected") { if (!l.reject_reason) { r.selected++; if (l.approved) r.approved++; } }
+    if (l.status === "selected") {
+      if (!l.reject_reason) { r.selected++; if (l.approved) r.approved++; }
+      else { r.skipped++; r.skippedBy[l.reject_reason] = (r.skippedBy[l.reject_reason] ?? 0) + 1; }
+    }
     else if (l.status === "drafted") r.drafted++;
     else if (l.status === "sent") r.sent++;
     else if (l.status === "replied" || l.status === "booked") r.replied++;
@@ -228,6 +231,13 @@ export function runPlace(name: string, createdAt: string): string {
 
 /** "Run 12 (Katy, TX, 26 Nov)": the heading of a scrape or import run. */
 export const runTitle = (ordinal: number, name: string, createdAt: string) => `Run ${ordinal} (${runPlace(name, createdAt)})`;
+
+/** The card's extra line for leads the drafter skipped, "2 leads skipped: <reason>; <reason>." (most common reason first); empty when none were skipped. */
+export function skippedLine(b: Pick<OutreachBatch, "skipped" | "skippedBy">): string {
+  if (b.skipped <= 0) return "";
+  const why = Object.entries(b.skippedBy).sort((a, c) => c[1] - a[1]).map(([r]) => rejectReason(r).replace(/\.$/, ""));
+  return `${b.skipped} ${b.skipped === 1 ? "lead" : "leads"} skipped: ${why.join("; ")}.`;
+}
 
 export const batchTitle = (batchNo: number) => `Batch ${String(batchNo).padStart(2, "0")}`;
 
