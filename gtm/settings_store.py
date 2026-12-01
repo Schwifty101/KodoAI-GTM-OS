@@ -23,7 +23,7 @@ DEFAULTS: dict[str, bool | int | float | str | dict | list] = {
     "fetch_fallback": True,
     "walk_yield_order": True,  # claim pending tiles by smoothed yield, not plain seq
     "clean_category_strict": True,  # reject name-only med spa matches without the Medical spa category
-    "send_anytime": False,  # REHEARSAL ONLY: ignores the Mon-Fri 9-16 window. Leave off for real sending.
+    "send_anytime": False,  # REHEARSAL ONLY: ignores the Mon-Fri 7-11 window. Leave off for real sending.
     "sending_on": False,  # Plan 4: Start sending turns it on, Pause or an auto-pause turns it off
     # Plan 5: sheet import and manual queue
     "sheet_id": "", "sheet_queue_size": 5, "sheet_queue_on": False, "sheet_queue_hour_utc": 13,

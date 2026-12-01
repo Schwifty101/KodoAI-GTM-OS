@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import re
 import sys
+import weakref
 from email.message import EmailMessage
 from html import unescape
 from pathlib import Path
@@ -14,7 +15,10 @@ from gtm.config import get_settings
 SCOPES = [
     "https://www.googleapis.com/auth/gmail.compose",  # create drafts and send them
     "https://www.googleapis.com/auth/gmail.readonly",  # read replies
+    "https://www.googleapis.com/auth/gmail.modify",  # label sent threads
 ]
+LABEL_NAME = "Cold Email"
+_label_cache: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()  # service -> {name: id}
 SECRETS = Path(__file__).resolve().parent.parent / ".secrets"  # git-ignored
 
 
@@ -26,7 +30,8 @@ def gmail_service(mailbox: str):
     from googleapiclient.discovery import build
 
     token = SECRETS / f"token_{mailbox}.json"
-    creds = Credentials.from_authorized_user_file(str(token), SCOPES) if token.exists() else None
+    # no SCOPES here: the token keeps its own granted scopes, so an old token without gmail.modify still refreshes and sends; labelling then fails soft until the owner re-authorises
+    creds = Credentials.from_authorized_user_file(str(token)) if token.exists() else None
     if creds and creds.expired and creds.refresh_token:
         creds.refresh(Request())
     elif not creds or not creds.valid:
@@ -64,6 +69,21 @@ def draft_thread_id(svc, draft_id: str) -> str:
 def send_draft(svc, draft_id: str) -> str:
     out = svc.users().drafts().send(userId="me", body={"id": draft_id}).execute()
     return out["threadId"]
+
+
+def label_id(svc, name: str = LABEL_NAME) -> str | None:
+    """Id of the mailbox label called exactly `name`; None when absent (misses are not cached)."""
+    cache = _label_cache.setdefault(svc, {})
+    if name not in cache:
+        for lab in svc.users().labels().list(userId="me").execute().get("labels", []):
+            if lab["name"] == name:
+                cache[name] = lab["id"]
+                break
+    return cache.get(name)
+
+
+def label_thread(svc, thread_id: str, label: str) -> None:
+    svc.users().threads().modify(userId="me", id=thread_id, body={"addLabelIds": [label]}).execute()
 
 
 def _decode(data: str) -> str:

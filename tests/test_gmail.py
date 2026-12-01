@@ -18,6 +18,7 @@ class FakeGmail:
 
     def __init__(self):
         self.calls = []
+        self.label_list = [{"name": "To Follow", "id": "Label_1"}, {"name": "Cold Email", "id": "Label_9"}]
 
     def users(self):
         return self
@@ -30,6 +31,18 @@ class FakeGmail:
 
     def send(self, **kw):
         return _Exec({"id": "msg-1", "threadId": "thread-1"}, self.calls, "send", kw)
+
+    def labels(self):
+        return self
+
+    def list(self, **kw):
+        return _Exec({"labels": self.label_list}, self.calls, "list", kw)
+
+    def threads(self):
+        return self
+
+    def modify(self, **kw):
+        return _Exec({}, self.calls, "modify", kw)
 
 
 def _decode(raw: str):
@@ -126,3 +139,66 @@ def test_headless_gmail_service_without_a_usable_token_raises_instead_of_opening
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
     with pytest.raises(RuntimeError, match="Gmail token missing or invalid for a@b.com: re-authorise on the Mac"):
         gmail.gmail_service("a@b.com")
+
+
+def test_gmail_service_loads_an_existing_token_with_its_own_scopes(monkeypatch, tmp_path):
+    from google.oauth2.credentials import Credentials
+
+    from gtm import gmail
+
+    seen = {}
+
+    class Creds:
+        expired, valid, refresh_token = False, True, None
+
+        def to_json(self):
+            return "{}"
+
+    def fake_load(path, *args, **kw):
+        seen["args"], seen["kw"] = args, kw
+        return Creds()
+
+    monkeypatch.setattr(gmail, "SECRETS", tmp_path)
+    (tmp_path / "token_a@b.com.json").write_text("{}")
+    monkeypatch.setattr(Credentials, "from_authorized_user_file", staticmethod(fake_load))
+    monkeypatch.setattr("googleapiclient.discovery.build", lambda *a, **k: "svc")
+    assert gmail.gmail_service("a@b.com") == "svc"
+    assert seen == {"args": (), "kw": {}}  # no scopes forced on the stored token
+
+
+def test_label_id_finds_cold_email_by_exact_name():
+    from gtm.gmail import label_id
+
+    assert label_id(FakeGmail()) == "Label_9"
+
+
+def test_label_id_returns_none_when_label_missing():
+    from gtm.gmail import label_id
+
+    svc = FakeGmail()
+    svc.label_list = [{"name": "To Follow", "id": "Label_1"}, {"name": "Cold Email 2", "id": "Label_2"}]
+    assert label_id(svc) is None
+
+
+def test_label_id_is_cached_per_service():
+    from gtm.gmail import label_id
+
+    svc = FakeGmail()
+    label_id(svc)
+    label_id(svc)
+    assert [c[0] for c in svc.calls].count("list") == 1
+
+
+def test_label_thread_adds_the_label_to_the_thread():
+    from gtm.gmail import label_thread
+
+    svc = FakeGmail()
+    label_thread(svc, "thread-1", "Label_9")
+    name, kw = svc.calls[0]
+    assert name == "modify" and kw["id"] == "thread-1" and kw["body"] == {"addLabelIds": ["Label_9"]}
+
+
+def test_scopes_include_gmail_modify():
+    from gtm.gmail import SCOPES
+
+    assert "https://www.googleapis.com/auth/gmail.modify" in SCOPES

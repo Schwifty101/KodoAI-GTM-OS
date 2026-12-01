@@ -6,6 +6,16 @@ Read section 0, then `CLAUDE.md`. Section 0 is the current state and is enough t
 
 ## 0. Where things stand (2026-11-29)
 
+### (0) 2026-12-01: morning window and Cold Email label
+
+- Sends are placed Mon-Fri 7:00-11:00 in each lead's local time (null tz = America/Chicago), spaced 2 to 5 minutes apart per mailbox (replaces the uniform random time between 9:00 and 16:00). The Send page text and the "Mon-Fri 7-11 window" setting label are updated; the send_anytime rehearsal setting is unchanged.
+- Every sent thread gets the Gmail label "Cold Email" after the send (best effort: a label failure never changes a touch from `sent` and never blocks sending). New CLI `label-sent [--confirm]` labels earlier sends (dry run by default, idempotent).
+- Owner steps, in order (spec `docs/superpowers/specs/2026-12-01-cold-email-label-and-morning-send-design.md`, section "Owner steps after build"):
+  1. Sign in to Gmail again on the Mac so the token gets `gmail.modify`: move or delete `.secrets/token_soban@kodoai.xyz.json`, then run any Gmail command (for example `uv run python -m gtm.cli send`, a dry run) and finish the browser sign-in. The old token still works, so without this step the browser never opens.
+  2. Upload the new token to Secret Manager (`gmail-token`) and restart the worker.
+  3. Run `label-sent` (dry run, then `--confirm`) for the 7 sent emails.
+  4. Deploy to the VM when the queue is idle (a deploy cancels a running job).
+
 ### (a) Status (2026-11-29; this block wins over the dated notes below)
 
 > **Merged, pushed and deployed on 2026-12-01.** `main` is at 904bbdd and the VM runs it (checked on the VM: `opener_for` is there, `draft_touch1` and the old prompt file are gone). The old warnings no longer apply: editing drafts, Reset, Write drafts and autopilot Resume are safe again. Migration 0020 (dropped the unused `batches.draft_instruction`) is applied.

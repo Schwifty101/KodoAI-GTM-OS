@@ -30,8 +30,9 @@ KodoAI GTM OS for med spa outreach. Spec: `docs/superpowers/specs/2026-11-09-kod
 
 ## Sending (single source)
 - Drafts live in the database (`touches` statuses: drafted, held, edited, approved, scheduled, sending, sent, cancelled). The Gmail draft is created only at send time; the database text is what goes out.
-- `send_tick` (`gtm/send.py`) on the worker is the one sender: it runs every 60 s while the `sending_on` setting is on (Start sending / Pause on the Send page). Terminal `send --confirm` forces one tick (sends what is due now; only `--confirm` reads replies first).
-- Window: Mon-Fri 9:00-16:00 in the lead's local time (null tz = America/Chicago).
+- `send_tick` (`gtm/send.py`) on the worker is the one sender: it runs every 60 s while the `sending_on` setting is on (Start sending / Pause on the Send page). Terminal `send --confirm` forces one tick (schedules approved touches in the same spaced 2-5 minute slots, sends only what is due; the worker sends the rest; only `--confirm` reads replies first).
+- Window: Mon-Fri 7:00-11:00 in the lead's local time (null tz = America/Chicago), planned times spaced 2 to 5 minutes apart per mailbox.
+- Every sent thread gets the Gmail label "Cold Email" (best effort, needs `gmail.modify`); `label-sent [--confirm]` labels earlier sends.
 - `send_anytime` setting and `send --confirm --anytime` skip the window: REHEARSAL ONLY, keep off.
 - Ramp: 20 on the first real sending day, +3 per sending day, cap 40 per mailbox; restart from 20 after an auto-pause (`mailbox unpause` sets ramp_from). The tick stamps today's allowance on the mailbox (`allowance_today`, `allowance_date`) and the Send page shows that stamp; there is no second formula.
 - Auto-pause at 3% bounce over 20 sends (7-day window).

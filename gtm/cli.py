@@ -225,8 +225,8 @@ def cmd_send(a: argparse.Namespace) -> None:
         for mb in db.table("mailboxes").select("*").execute().data:
             room = allowance(mb, sending_days(db, mb["id"], date.today()), s.ramp_start, s.ramp_step, min(s.daily_cap, mb["daily_cap"]))
             print(f"{mb['address']}: paused={mb['paused']} allowance today={room}")
-        sys.exit("Dry run only. Sending is a separate, explicit action: add --confirm to send due drafts.")
-    print(send_tick(db, gmail_service, complete_reply_json, settings=s, force=True, anytime=a.anytime))  # same code as the worker's scheduler: replies first, then schedule and send
+        sys.exit("Dry run only. Sending is a separate, explicit action: add --confirm to schedule approved drafts in spaced 2-5 minute slots and send what is due.")
+    print(send_tick(db, gmail_service, complete_reply_json, settings=s, force=True, anytime=a.anytime))  # same code as the worker's scheduler: replies first, then schedule spaced slots and send what is due
 
 
 def cmd_import_history(a: argparse.Namespace) -> None:
@@ -255,6 +255,17 @@ def cmd_tz_backfill(a: argparse.Namespace) -> None:
             db.table("leads").update({"tz": tz}).eq("id", r["id"]).execute()
             n += 1
     print(f"tz set on {n} of {len(rows)} leads")
+
+
+def cmd_label_sent(a: argparse.Namespace) -> None:
+    from gtm.label_sent import run_label_sent
+
+    db = get_db()
+    q = db.table("mailboxes").select("id,address")
+    boxes = [m for m in (q.eq("address", a.mailbox) if a.mailbox else q).execute().data]
+    if len(boxes) != 1:
+        sys.exit("pass --mailbox ADDRESS (need exactly one mailbox, found %d)" % len(boxes))
+    print(run_label_sent(db, gmail_service(boxes[0]["address"]), boxes[0]["id"], confirm=a.confirm))
 
 
 def cmd_renumber_batch(a: argparse.Namespace) -> None:
@@ -388,6 +399,10 @@ def build_parser() -> argparse.ArgumentParser:
     rb.add_argument("--include-drafted", action="store_true", help="also move drafted leads (default: selected only)")
     rb.add_argument("--confirm", action="store_true")
     rb.set_defaults(fn=cmd_renumber_batch)
+    ls = sub.add_parser("label-sent", help='label already-sent threads "Cold Email" (dry run unless --confirm)')
+    ls.add_argument("--mailbox", help="mailbox ADDRESS; defaults to the only mailbox when exactly one exists")
+    ls.add_argument("--confirm", action="store_true")
+    ls.set_defaults(fn=cmd_label_sent)
     t = sub.add_parser("tz-backfill", help="set tz on leads that have none (free)")
     t.set_defaults(fn=cmd_tz_backfill)
     rc = sub.add_parser("recontact", help="re-verify and re-enter released past contacts as new leads (dry run unless --confirm; Apply needs --limit)")

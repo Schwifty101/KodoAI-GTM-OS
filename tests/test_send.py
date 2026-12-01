@@ -11,10 +11,10 @@ from support import purge_test_suppression
 from gtm.config import Settings
 from gtm.db import get_db
 from gtm.scrape import new_batch, place_to_lead
-from gtm.send import allowance, in_window, is_test_lead, pick_send_at, schedule_approved, send_scheduled, send_tick, sending_days, should_pause, window_end
+from gtm.send import allowance, in_window, is_test_lead, pick_slot, schedule_approved, send_scheduled, send_tick, sending_days, should_pause, window_end
 
 TODAY = date(2026, 11, 10)
-NOW = datetime(2026, 11, 10, 18, 0, tzinfo=timezone.utc)  # Tuesday 12:00 in Texas, inside the window
+NOW = datetime(2026, 11, 10, 14, 0, tzinfo=timezone.utc)  # Tuesday 08:00 in Texas, inside the morning window
 SETTINGS = Settings.from_env({"RAMP_START": "2", "RAMP_STEP": "1", "DAILY_CAP": "40", "PAUSE_BOUNCE_RATE": "0.03", "PAUSE_MIN_SENDS": "20"})
 
 
@@ -97,42 +97,53 @@ def test_should_pause(sent, bounced, complaints, expected):
 
 
 @pytest.mark.parametrize("utc,tz,ok", [
-    (datetime(2026, 11, 10, 18, 0, tzinfo=timezone.utc), "America/Chicago", True),      # Tue 12:00 local
-    (datetime(2026, 11, 14, 18, 0, tzinfo=timezone.utc), "America/Chicago", False),     # Saturday
-    (datetime(2026, 11, 10, 13, 0, tzinfo=timezone.utc), "America/Chicago", False),     # Tue 07:00 local, too early
-    (datetime(2026, 11, 10, 23, 0, tzinfo=timezone.utc), "America/Chicago", False),     # Tue 17:00 local, too late
-    (datetime(2026, 11, 10, 23, 0, tzinfo=timezone.utc), "America/Los_Angeles", True),  # same instant is 15:00 in LA
-    (datetime(2026, 11, 10, 15, 0, tzinfo=timezone.utc), None, True),                   # null tz falls back to Chicago (09:00)
-    (datetime(2026, 11, 10, 14, 59, tzinfo=timezone.utc), None, False),                 # Chicago 08:59
+    (datetime(2026, 11, 10, 14, 0, tzinfo=timezone.utc), "America/Chicago", True),      # Tue 08:00 local
+    (datetime(2026, 11, 14, 14, 0, tzinfo=timezone.utc), "America/Chicago", False),     # Saturday
+    (datetime(2026, 11, 10, 12, 59, tzinfo=timezone.utc), "America/Chicago", False),    # Tue 06:59 local, too early
+    (datetime(2026, 11, 10, 13, 0, tzinfo=timezone.utc), "America/Chicago", True),      # Tue 07:00 local
+    (datetime(2026, 11, 10, 16, 59, tzinfo=timezone.utc), "America/Chicago", True),     # Tue 10:59 local
+    (datetime(2026, 11, 10, 17, 0, tzinfo=timezone.utc), "America/Chicago", False),     # Tue 11:00 local, too late
+    (datetime(2026, 11, 10, 17, 0, tzinfo=timezone.utc), "America/Los_Angeles", True),  # same instant is 09:00 in LA
+    (datetime(2026, 11, 10, 13, 0, tzinfo=timezone.utc), None, True),                   # null tz falls back to Chicago (07:00)
+    (datetime(2026, 11, 10, 12, 59, tzinfo=timezone.utc), None, False),                 # Chicago 06:59
+    (datetime(2026, 3, 9, 11, 0, tzinfo=timezone.utc), "America/New_York", True),       # Monday after the DST start (a Sunday): 07:00 EDT
 ])
 def test_in_window(utc, tz, ok):
     assert in_window(utc, tz) is ok
 
 
+def test_dst_change_day_opens_at_seven_local():
+    # clocks change Sunday 2026-03-08 (weekend, closed); Monday 03-09 07:00 EDT = 11:00 UTC opens
+    assert in_window(datetime(2026, 3, 9, 11, 0, tzinfo=timezone.utc), "America/New_York")
+    assert not in_window(datetime(2026, 3, 9, 10, 59, tzinfo=timezone.utc), "America/New_York")
+    assert not in_window(datetime(2026, 3, 8, 12, 0, tzinfo=timezone.utc), "America/New_York")  # Sunday 08:00 EDT
+
+
 @pytest.mark.parametrize("tz", [None, "America/Chicago", "America/Los_Angeles", "America/New_York"])
-@pytest.mark.parametrize("now", [
-    datetime(2026, 11, 10, 15, 0, tzinfo=timezone.utc),  # Tue 09:00 Chicago, the first minute of the window
-    datetime(2026, 11, 10, 21, 59, tzinfo=timezone.utc),  # Tue 15:59 Chicago, the last minute
-    datetime(2026, 11, 2, 18, 0, tzinfo=timezone.utc),    # Mon after the DST end (Nov 1)
-    datetime(2026, 3, 9, 18, 0, tzinfo=timezone.utc),     # Mon after the DST start (Mar 8)
-])
-def test_every_send_at_is_inside_the_leads_window(now, tz):
+@pytest.mark.parametrize("day", [date(2026, 11, 10), date(2026, 11, 2), date(2026, 3, 9), date(2026, 3, 10)])
+def test_every_slot_is_inside_the_leads_morning_window(day, tz):
+    from zoneinfo import ZoneInfo
+
+    z = ZoneInfo(tz or "America/Chicago")
+    after = datetime(day.year, day.month, day.day, 7, 30, tzinfo=z)
     for seed in range(50):
-        at = pick_send_at(now, tz, random.Random(seed))
-        if in_window(now, tz):
-            assert now <= at < window_end(now, tz) and in_window(at, tz)
-        else:
-            assert at is None
+        slot = pick_slot(after, tz, random.Random(seed))
+        assert after < slot < window_end(after, tz) and in_window(slot, tz)
+        assert 2 <= (slot - after).total_seconds() / 60 <= 5
 
 
-def test_sixteen_oclock_edge_is_excluded():
-    four = datetime(2026, 11, 10, 22, 0, tzinfo=timezone.utc)  # Tue 16:00 Chicago
-    assert pick_send_at(four, "America/Chicago", random.Random(1)) is None
-    assert pick_send_at(four - timedelta(minutes=1), "America/Chicago", random.Random(1)) < four
+def test_eleven_oclock_edge_is_excluded():
+    from zoneinfo import ZoneInfo
+
+    z = ZoneInfo("America/Chicago")
+    assert pick_slot(datetime(2026, 11, 10, 10, 59, tzinfo=z), "America/Chicago", random.Random(1)) is None
+    assert pick_slot(datetime(2026, 11, 10, 10, 50, tzinfo=z), "America/Chicago", random.Random(1)) < datetime(2026, 11, 10, 11, tzinfo=z)
+    assert pick_slot(datetime(2026, 11, 10, 6, 59, tzinfo=z), "America/Chicago", random.Random(1)) is None  # before 07:00
+    assert pick_slot(datetime(2026, 11, 14, 8, 0, tzinfo=z), "America/Chicago", random.Random(1)) is None  # Saturday
 
 
-def test_null_tz_window_ends_at_sixteen_chicago():
-    assert window_end(NOW, None) == datetime(2026, 11, 10, 22, 0, tzinfo=timezone.utc)
+def test_null_tz_window_ends_at_eleven_chicago():
+    assert window_end(NOW, None) == datetime(2026, 11, 10, 17, 0, tzinfo=timezone.utc)
 
 
 def _status(db, lead_id, n=1):
@@ -177,8 +188,79 @@ def test_stopped_and_blocked_leads_are_not_scheduled(world):
     assert _status(db, a["id"]) == "approved" and _status(db, b["id"]) == "approved"
 
 
-PAST = "2026-11-10T17:55:00+00:00"  # five minutes before NOW: due, not stale
-STALE = "2026-11-10T15:00:00+00:00"  # three hours before NOW
+def _ny(h, m=0, d=10):
+    from zoneinfo import ZoneInfo
+
+    return datetime(2026, 11, d, h, m, tzinfo=ZoneInfo("America/New_York"))
+
+
+def _gaps_ok(ats):
+    mins = [(b - a).total_seconds() / 60 for a, b in zip(ats, ats[1:])]
+    return all(2 <= m <= 5 for m in mins)
+
+
+@pytest.mark.db
+def test_schedule_spaces_slots_with_a_gap_per_mailbox(world):
+    db, bid, mb = world
+    ls = make_leads(db, bid, mb, 5, touch_status="approved", tz="America/New_York")
+    big = Settings.from_env({"RAMP_START": "10", "RAMP_STEP": "1", "DAILY_CAP": "40"})
+    assert schedule_approved(db, mb, _ny(7), big, random.Random(3)) == 5
+    ats = sorted(datetime.fromisoformat(touch(db, l["id"])["send_at"]) for l in ls)
+    assert all(b > a for a, b in zip(ats, ats[1:])) and _gaps_ok(ats) and 2 <= (ats[0] - _ny(7)).total_seconds() / 60 <= 5 and ats[-1] < _ny(11)
+
+
+@pytest.mark.db
+def test_new_slots_start_after_already_scheduled_ones(world):
+    db, bid, mb = world
+    make_leads(db, bid, mb, 1, touch_status="scheduled", tkw={"send_at": _ny(8).isoformat()}, offset=10, tz="America/New_York")
+    (new,) = make_leads(db, bid, mb, 1, touch_status="approved", tz="America/New_York")
+    big = Settings.from_env({"RAMP_START": "10", "RAMP_STEP": "1", "DAILY_CAP": "40"})
+    assert schedule_approved(db, mb, _ny(7, 30), big, random.Random(3)) == 1
+    at = datetime.fromisoformat(touch(db, new["id"])["send_at"])
+    assert _ny(8, 2) <= at <= _ny(8, 5)
+
+
+@pytest.mark.db
+def test_slot_past_eleven_leaves_the_touch_approved(world):
+    db, bid, mb = world
+    (l,) = make_leads(db, bid, mb, 1, touch_status="approved", tz="America/New_York")
+    big = Settings.from_env({"RAMP_START": "10", "RAMP_STEP": "1", "DAILY_CAP": "40"})
+    assert schedule_approved(db, mb, _ny(10, 59), big, random.Random(3)) == 0  # a gap of at least 2 minutes always crosses 11:00
+    t = touch(db, l["id"])
+    assert t["status"] == "approved" and t["send_at"] is None
+
+
+@pytest.mark.db
+def test_earliest_closing_window_gets_slots_first(world):
+    db, bid, mb = world
+    pac = make_leads(db, bid, mb, 3, touch_status="approved", tz="America/Los_Angeles", tkw={"approved_at": "2026-11-09T10:00:00+00:00"})
+    east = make_leads(db, bid, mb, 3, touch_status="approved", tz="America/New_York", offset=10, tkw={"approved_at": "2026-11-09T11:00:00+00:00"})
+    big = Settings.from_env({"RAMP_START": "10", "RAMP_STEP": "1", "DAILY_CAP": "40"})
+    assert schedule_approved(db, mb, _ny(10), big, random.Random(3)) == 6  # 10:00 ET = 07:00 PT
+    e = [datetime.fromisoformat(touch(db, l["id"])["send_at"]) for l in east]
+    p = [datetime.fromisoformat(touch(db, l["id"])["send_at"]) for l in pac]
+    assert all(x < _ny(11) for x in e) and max(e) < min(p)
+
+
+@pytest.mark.db
+def test_weekend_schedules_nothing(world):
+    db, bid, mb = world
+    (l,) = make_leads(db, bid, mb, 1, touch_status="approved", tz="America/New_York")
+    assert schedule_approved(db, mb, _ny(8, d=14), SETTINGS, random.Random(3)) == 0 and touch(db, l["id"])["status"] == "approved"
+
+
+@pytest.mark.db
+def test_invalid_tz_uses_chicago_morning_window(world):
+    db, bid, mb = world
+    (l,) = make_leads(db, bid, mb, 1, touch_status="approved", tz="Not/AZone")
+    assert schedule_approved(db, mb, NOW, SETTINGS, random.Random(3)) == 1  # NOW is 08:00 Chicago
+    assert NOW < datetime.fromisoformat(touch(db, l["id"])["send_at"]) < window_end(NOW, None)
+    (m,) = make_leads(db, bid, mb, 1, touch_status="approved", tz="Not/AZone", offset=5)
+    assert schedule_approved(db, mb, NOW - timedelta(hours=2), SETTINGS, random.Random(3)) == 0 and touch(db, m["id"])["status"] == "approved"  # 06:00 Chicago
+
+
+PAST = "2026-11-10T13:55:00+00:00"  # five minutes before NOW: due, not stale
+STALE = "2026-11-10T11:00:00+00:00"  # three hours before NOW
 
 
 def _go(db, gm, mb, **kw):
@@ -238,11 +320,11 @@ def test_touch_1_to_a_company_we_already_emailed_is_cancelled(world):
 @pytest.mark.db
 def test_not_yet_due_or_outside_the_window_is_left_scheduled(world):
     db, bid, mb = world
-    (later,) = make_leads(db, bid, mb, 1, touch_status="scheduled", tkw={"send_at": "2026-11-10T19:00:00+00:00"}, offset=0)
+    (later,) = make_leads(db, bid, mb, 1, touch_status="scheduled", tkw={"send_at": "2026-11-10T15:00:00+00:00"}, offset=0)
     (night,) = make_leads(db, bid, mb, 1, touch_status="scheduled", tkw={"send_at": PAST}, offset=1, tz="America/Chicago")
     gm = Gmail()
     saturday = datetime(2026, 11, 14, 18, 0, tzinfo=timezone.utc)
-    assert send_scheduled(db, lambda a: gm, mb, NOW - timedelta(hours=2), SETTINGS).get("sent", 0) == 0  # 10:00 Chicago: neither is due yet
+    assert send_scheduled(db, lambda a: gm, mb, NOW - timedelta(hours=1), SETTINGS).get("sent", 0) == 0  # 07:00 Chicago: neither is due yet
     assert send_scheduled(db, lambda a: gm, mb, saturday, SETTINGS)["deferred"] == 2 and gm.sent == []
     assert touch(db, later["id"])["status"] == "scheduled" and touch(db, night["id"])["status"] == "scheduled"
     assert send_scheduled(db, lambda a: gm, mb, saturday, SETTINGS, anytime=True)["sent"] == 2
@@ -277,6 +359,47 @@ def test_send_draft_failure_leaves_sending_and_is_not_retried(world):
     assert t["gmail_thread_id"] == "dthread-draft1"  # saved before the send, so Mark sent still has a thread to read replies from
     gm = Gmail()
     assert _go(db, gm, mb).get("sent", 0) == 0 and gm.created == []
+
+
+@pytest.mark.db
+def test_sent_thread_gets_the_cold_email_label(world):
+    db, bid, mb = world
+    make_leads(db, bid, mb, 1, touch_status="scheduled", tkw={"send_at": PAST})
+    gm = Gmail()
+    assert _go(db, gm, mb)["sent"] == 1
+    assert gm.modified == [("thread-draft1", ["Label_9"])]
+
+
+@pytest.mark.db
+def test_follow_up_touch_labels_its_thread_too(world):
+    db, bid, mb = world
+    make_leads(db, bid, mb, 1, status="sent", touch_no=2, touch_status="scheduled", tkw={"send_at": PAST, "gmail_thread_id": "thread-1"})
+    gm = Gmail()
+    assert _go(db, gm, mb)["sent"] == 1
+    assert gm.modified == [("thread-draft1", ["Label_9"])]
+
+
+@pytest.mark.db
+def test_missing_label_still_marks_sent_and_warns(world):
+    db, bid, mb = world
+    (l,) = make_leads(db, bid, mb, 1, touch_status="scheduled", tkw={"send_at": PAST})
+    gm = Gmail()
+    gm.label_list = []
+    out = _go(db, gm, mb)
+    assert out["sent"] == 1 and out["label_failed"] == 1 and gm.modified == [] and touch(db, l["id"])["status"] == "sent"
+
+
+@pytest.mark.db
+def test_label_api_error_does_not_undo_sent(world):
+    db, bid, mb = world
+    (l,) = make_leads(db, bid, mb, 1, touch_status="scheduled", tkw={"send_at": PAST})
+
+    class Broken(Gmail):
+        def modify(self, **kw):
+            raise TimeoutError("no")
+
+    out = _go(db, Broken(), mb)
+    assert out["sent"] == 1 and out["label_failed"] == 1 and touch(db, l["id"])["status"] == "sent"
 
 
 @pytest.mark.db
@@ -379,12 +502,26 @@ def test_tick_schedules_and_sends_an_approved_touch(world):
 
 
 @pytest.mark.db
-def test_force_sends_an_approved_touch_now_not_at_a_random_time_later(world):
+def test_force_schedules_an_approved_touch_in_a_slot_and_sends_only_what_is_due(world):
     db, bid, mb = world
     (l,) = make_leads(db, bid, mb, 1, touch_status="approved")
-    gm = Gmail()
-    out = _tick(db, gm, mailbox_id=mb["id"], force=True)  # NOW is inside the window; no anytime
-    assert out["send"]["sent"] == 1 and touch(db, l["id"])["status"] == "sent"
+    out = _tick(db, Gmail(), mailbox_id=mb["id"], force=True)  # NOW is inside the window; no anytime
+    t = touch(db, l["id"])
+    assert out["scheduled"] == 1 and out["send"].get("sent", 0) == 0 and t["status"] == "scheduled" and datetime.fromisoformat(t["send_at"]) > NOW
+
+
+@pytest.mark.db
+def test_immediate_force_spaces_slots_instead_of_bursting(world):
+    db, bid, mb = world
+    ls = make_leads(db, bid, mb, 5, touch_status="approved")
+    big = Settings.from_env({"RAMP_START": "10", "RAMP_STEP": "1", "DAILY_CAP": "40"})
+    import gtm.send as send
+
+    send.setting = lambda key, db=None: False
+    out = send.send_tick(db, lambda a: Gmail(), lambda s, p: {"kind": "other"}, settings=big, now=NOW, mailbox_id=mb["id"], force=True, thread_messages=lambda svc, tid: [], recent_bounces=lambda svc: [])
+    ats = [datetime.fromisoformat(touch(db, l["id"])["send_at"]) for l in ls]
+    ats.sort()
+    assert out["scheduled"] == 5 and all(b > a for a, b in zip(ats, ats[1:])) and _gaps_ok(ats) and ats[0] > NOW
 
 
 @pytest.mark.db
@@ -434,6 +571,10 @@ def test_stale_scheduled_touches_are_respread_not_sent_back_to_back(world):
     ts = [touch(db, l["id"]) for l in ls]
     assert gm.sent == [] and out["send"].get("sent", 0) == 0
     assert all(t["status"] == "scheduled" and datetime.fromisoformat(t["send_at"]) >= NOW for t in ts)  # a fresh send_at in the rest of today's window
+    ats = sorted(datetime.fromisoformat(t["send_at"]) for t in ts)
+    assert _gaps_ok(ats) and ats[-1] < window_end(NOW, None)  # re-slotted one after the other, 2-5 minutes apart
+    others = [datetime.fromisoformat(t["send_at"]) for t in db.table("touches").select("send_at,id").eq("status", "scheduled").execute().data if t["id"] not in {x["id"] for x in ts} and t["send_at"]]
+    assert all(abs((a - o).total_seconds()) >= 120 for a in ats for o in others)  # no collision with other scheduled slots
 
 
 @pytest.mark.db
@@ -548,9 +689,21 @@ def test_sending_lives_only_in_send_py_so_drafting_can_never_send():
 class Gmail:
     def __init__(self):
         self.sent = []
+        self.modified = []
+        self.label_list = [{"id": "Label_9", "name": "Cold Email"}]
 
     def users(self):
         return self
+
+    def labels(self):
+        return self
+
+    def list(self, **kw):
+        return type("E", (), {"execute": lambda s, lst=self.label_list: {"labels": lst}})()
+
+    def modify(self, **kw):
+        self.modified.append((kw["id"], kw["body"]["addLabelIds"]))
+        return type("E", (), {"execute": lambda s: {}})()
 
     def drafts(self):
         self.kind = "drafts"

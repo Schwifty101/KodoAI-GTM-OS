@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from gtm.config import Settings, get_settings
 from gtm.db import fetch_all
-from gtm.gmail import create_draft, draft_thread_id, send_draft, thread_messages
+from gtm.gmail import create_draft, draft_thread_id, label_id, label_thread, send_draft, thread_messages
 from gtm.replies import run_replies
 from gtm.select import _blocklists, blocked_reason
 from gtm.settings_store import clear_cache, setting
@@ -19,7 +19,8 @@ STOPPED = {Status.REPLIED.value, Status.BOUNCED.value, Status.UNSUBSCRIBED.value
 REPLIES_EVERY_MINUTES = 10  # replies are read per mailbox at most this often: one threads.get per sent lead per read
 STALE_MINUTES = 15  # a scheduled touch this far overdue (pause, outage, overnight) is re-spread instead of sent in a burst
 WINDOW_DAYS = 7  # bounce rate is judged over the last week of sends
-SEND_START, SEND_END = 9, 16  # local hours, Mon-Fri: design spec section 15 (owner guess, "9 to 4"); a lead with no tz uses Chicago
+SEND_START, SEND_END = 7, 11  # local hours, Mon-Fri: the owner chose a morning window on 2026-12-01 (spec 2026-12-01-cold-email-label-and-morning-send-design, section "Why"); a lead with no tz uses Chicago
+GAP_MINUTES = (2, 5)  # random gap between consecutive planned sends of one mailbox
 
 
 _bad_tz = 0  # invalid tz strings met so far; send_tick reports the change per tick
@@ -67,9 +68,13 @@ def window_end(now: datetime, tz: str | None) -> datetime:
     return datetime(d.year, d.month, d.day, SEND_END, tzinfo=z)
 
 
-def pick_send_at(now: datetime, tz: str | None, rng: random.Random) -> datetime | None:
-    """A random instant in [now, 16:00 local), or None when `now` is outside the lead's window."""
-    return now + (window_end(now, tz) - now) * rng.random() if in_window(now, tz) else None
+def pick_slot(after: datetime, tz: str | None, rng: random.Random) -> datetime | None:
+    """`after` plus a random 2-5 minute gap, or None when `after` is not on a Mon-Fri local day past 07:00 or the slot would reach 11:00 local."""
+    local = after.astimezone(_zone(tz))
+    if local.weekday() >= 5 or local.hour < SEND_START:
+        return None
+    at = after + timedelta(minutes=rng.uniform(*GAP_MINUTES))
+    return at if at < window_end(after, tz) else None
 
 
 def _touches(db, mailbox_id: str, status: str, since: str | None = None) -> list[dict]:
@@ -80,26 +85,36 @@ def _touches(db, mailbox_id: str, status: str, since: str | None = None) -> list
     return fetch_all(q)
 
 
-def schedule_approved(db, mailbox: dict, now: datetime, settings: Settings, rng: random.Random | None = None, anytime: bool = False, immediate: bool = False) -> int:
-    """Approved -> scheduled with a random send_at in the lead's window today, while today's allowance has room. Follow-ups first."""
+def schedule_approved(db, mailbox: dict, now: datetime, settings: Settings, rng: random.Random | None = None, anytime: bool = False) -> int:
+    """Approved -> scheduled in spaced slots (2-5 minutes apart, per mailbox) in the lead's morning window, while today's allowance has room. Follow-ups first."""
     rng, now = rng or random.Random(), now.astimezone(timezone.utc)
     mb = mailbox["id"]
     taken = len(_touches(db, mb, "scheduled")) + len(_touches(db, mb, "sending")) + len(_touches(db, mb, "sent", now.date().isoformat()))
     room = today_allowance(db, mailbox, now.date(), settings) - taken
     suppressed, contacted = _blocklists(db)
+    last = max([now] + [datetime.fromisoformat(t["send_at"]) for t in _touches(db, mb, "scheduled") if t["send_at"]])
     n = 0
-    for t in sorted(_touches(db, mb, "approved"), key=lambda t: (-t["touch_no"], t["approved_at"] or "")):
+    for t in sorted(_touches(db, mb, "approved"), key=lambda t: (-t["touch_no"], window_end(now, t["leads"].get("tz")), t["approved_at"] or "")):  # earliest-closing window first: one cursor serves mixed zones
         if room <= 0:
             break
         lead = t["leads"]
         if lead["status"] != (Status.DRAFTED.value if t["touch_no"] == 1 else Status.SENT.value) or blocked_reason(lead, suppressed, contacted if t["touch_no"] == 1 else set()):
             continue
-        at = now if anytime or (immediate and in_window(now, lead.get("tz"))) else pick_send_at(now, lead.get("tz"), rng)  # immediate: terminal `send --confirm` sends what is due now
+        tz = lead.get("tz")
+        slotted = not anytime  # anytime is rehearsal only: sends now; everything else, terminal `send --confirm` included, is spaced
+        if not slotted:
+            at = now
+        elif in_window(now, tz):
+            at = pick_slot(last, tz, rng)
+        else:
+            at = None
         if at is None:
-            continue  # outside its window now: stays approved, a later tick picks it up
+            continue  # outside its window now or no slot left before 11:00: stays approved, a later tick picks it up
         if db.table("touches").update({"status": "scheduled", "send_at": at.astimezone(timezone.utc).isoformat()}).eq("id", t["id"]).eq("status", "approved").execute().data:
             room -= 1
             n += 1
+            if slotted:
+                last = at
     return n
 
 
@@ -114,6 +129,18 @@ def respread_stale(db, mailbox: dict, now: datetime) -> int:
 
 def _cancel(db, t: dict) -> None:
     db.table("touches").update({"status": "cancelled"}).eq("id", t["id"]).eq("status", "scheduled").execute()
+
+
+def _apply_label(svc, thread: str, out: Counter) -> None:
+    """Best effort: a label problem never changes a sent touch."""
+    try:
+        lid = label_id(svc)
+        if not lid:
+            raise LookupError("label not found")
+        label_thread(svc, thread, lid)
+    except Exception as e:
+        out["label_failed"] += 1
+        print(f"label failed: {e}")
 
 
 def send_scheduled(db, gmail_for, mailbox: dict, now: datetime, settings: Settings, anytime: bool = False) -> dict[str, int]:
@@ -151,6 +178,7 @@ def send_scheduled(db, gmail_for, mailbox: dict, now: datetime, settings: Settin
             out["stranded"] += 1
             continue
         db.table("touches").update({"status": "sent", "sent_at": now.isoformat(), "gmail_draft_id": draft, "gmail_thread_id": thread}).eq("id", t["id"]).execute()
+        _apply_label(svc, thread, out)
         if t["touch_no"] == 1:
             db.table("leads").update({"status": Status.SENT.value}).eq("id", t["lead_id"]).execute()
             contacted |= {v.lower() for v in (lead["owner_email"], lead["domain"]) if v}  # a second Touch 1 to this company in the same run is blocked
@@ -218,7 +246,7 @@ def send_tick(db, gmail_for, llm, now: datetime | None = None, settings: Setting
             continue
         db.table("mailboxes").update({"allowance_today": today_allowance(db, mb, now.date(), s), "allowance_date": now.date().isoformat()}).eq("id", mb["id"]).execute()  # the Send page shows this, not its own formula
         respread_stale(db, mb, now)
-        out["scheduled"] += schedule_approved(db, mb, now, s, anytime=anytime, immediate=force)
+        out["scheduled"] += schedule_approved(db, mb, now, s, anytime=anytime)
         out["send"].update(send_scheduled(db, lambda _: svc, mb, now, s, anytime=anytime))
     out["replies"], out["send"] = dict(out["replies"]), dict(out["send"])
     out["bad_tz"] = _bad_tz - bad0

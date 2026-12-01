@@ -192,7 +192,7 @@ export default function Send() {
             Mailbox: {mb.address}. {allowance === null ? "Today's allowance is not worked out yet. It is set when sending runs." : `Today's allowance is ${plural(allowance, "email")}.`} {plural(sentTodayList.length, "email")} sent today.
           </p>
           <p>{bounceLine(bounced, wk.length)} Sending pauses by itself at 3% bounced over 20 sends in 7 days.</p>
-          <p className="muted">Emails go out Monday to Friday, 9:00 to 16:00 in each lead&apos;s local time.</p>
+          <p className="muted">Emails go out Monday to Friday, 7:00 to 11:00 in each lead&apos;s local time, a few minutes apart.</p>
         </Card>
       )}
 
