@@ -2,7 +2,7 @@
 // Run: cd web && npx tsx scripts/labels_unit.mts
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { STATUS_GROUPS, REJECT_REASONS, rejectReason, statusGroup, statusKind, statusWord, statusesOf, humanize } from "../lib/labels";
+import { STATUS_GROUPS, REJECT_REASONS, chipStatuses, rejectReason, statusGroup, statusKind, statusWord, statusesOf, humanize } from "../lib/labels";
 import { STATUSES } from "../lib/types";
 
 // statusWord: the spec's display words, one per line
@@ -34,6 +34,13 @@ assert.equal(statusGroup("bounced")?.label, "Not usable", "bounced is Not usable
 assert.equal(statusGroup("nope"), undefined, "unknown status has no group");
 assert.deepEqual(statusesOf("ready"), ["enriched", "signalled", "selected"], "statusesOf a group id");
 assert.deepEqual(statusesOf("nope"), [], "unknown group id is empty");
+
+// chips: rejected leads have their own tab, so no chip filters on rejected (the group itself still holds it: the Home page counts the whole group)
+assert.deepEqual(chipStatuses("unusable"), ["no_buyer", "suppressed", "unsubscribed", "bounced"], "Not usable chip leaves rejected out");
+assert.ok(statusesOf("unusable").includes("rejected"), "the Not usable group still holds rejected for Home");
+assert.deepEqual(chipStatuses("ready"), statusesOf("ready"), "other chips are their whole group");
+assert.deepEqual(chipStatuses("nope"), [], "unknown chip is empty");
+assert.deepEqual(STATUS_GROUPS.flatMap((g) => chipStatuses(g.id)).sort(), STATUSES.filter((s) => s !== "rejected").sort(), "chips cover every status except rejected, each once");
 
 // badge kinds: always one of the five, unknown is idle
 const KINDS = ["ok", "warn", "bad", "wait", "idle"];

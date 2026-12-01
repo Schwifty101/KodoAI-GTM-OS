@@ -35,6 +35,9 @@ export const statusGroup = (status: string | null | undefined): StatusGroup | un
 /** The raw statuses of a group id, for a database filter; empty for an unknown id. */
 export const statusesOf = (id: string): string[] => STATUS_GROUPS.find((g) => g.id === id)?.statuses ?? [];
 
+/** The statuses a Leads page chip filters on: the group's, without rejected (those leads have their own tab and All leads hides them). The group keeps rejected because Home counts the whole group. */
+export const chipStatuses = (id: string): string[] => statusesOf(id).filter((s) => s !== "rejected");
+
 export type BadgeKind = "ok" | "warn" | "bad" | "wait" | "idle";
 
 const KINDS: Record<string, BadgeKind> = {

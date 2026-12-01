@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
 import {
   NO_FILTERS, applyOps, SORTS, approveAllConfirm, approveAllLabel, batchHeading, batchLabel, batchOptions, dayMonth, groupByBatch, hasActiveFilters,
-  leadOps, leadOrder, leadsSummary, outcomeWord, plural, reviewHeading, reviewSummary, runLabel, runNumbers, runOptions, shortDate,
-  shortDateTime, signalSource, skipConfirm, touchName, vectorWord, whyView, LEAD_TABS, type LeadFilters, type LeadTab, type Op,
+  leadOps, leadOrder, leadsSummary, outcomeWord, plural, reviewHeading, reviewSummary, runCounts, runLabel, runNumbers, runOptions, shortDate,
+  shortDateTime, signalSource, skipConfirm, touchName, vectorWord, whyView, LEAD_TABS, STATUS_CHIPS, type LeadFilters, type LeadTab, type Op,
 } from "../lib/leadFilters";
 
 const F = (p: Partial<LeadFilters> = {}): LeadFilters => ({ ...NO_FILTERS, ...p });
@@ -32,6 +32,8 @@ assert.deepEqual([...LEAD_TABS], ["ready", "all", "rejected"] satisfies LeadTab[
 assert.deepEqual(leadOps(F({ groups: ["ready", "replied"] }), "all"), [NR, { op: "in", col: "status", value: ["enriched", "signalled", "selected", "replied", "booked"] }], "chips join their statuses");
 assert.deepEqual(leadOps(F({ groups: ["processing"] }), "all"), [NR, { op: "in", col: "status", value: ["scraped", "cleaned"] }], "one chip");
 assert.deepEqual(leadOps(F({ groups: ["nonsense"] }), "all"), [NR], "an unknown chip adds nothing");
+assert.deepEqual(leadOps(F({ groups: ["unusable"] }), "all"), [NR, { op: "in", col: "status", value: ["no_buyer", "suppressed", "unsubscribed", "bounced"] }], "the Not usable chip no longer lists rejected");
+for (const c of STATUS_CHIPS) assert.ok(!leadOps(F({ groups: [c.id] }), "all").some((o) => o.op === "in" && o.value.includes("rejected")), `chip ${c.id} never asks for rejected on All leads`);
 
 // text, batch, state, run, city, vector, email
 assert.deepEqual(leadOps(F({ q: "  Glow  " }), "all"), [NR, { op: "ilike", col: "name", value: "%Glow%" }], "name search is trimmed and wrapped");
@@ -88,6 +90,13 @@ assert.deepEqual(batchOptions([3, 3, 4], 2), [
   { value: "", label: "Any batch" }, { value: "4", label: "Batch 04 (1 lead)" }, { value: "3", label: "Batch 03 (2 leads)" }, { value: "none", label: "Not in a batch yet (2 leads)" },
 ], "batch options: newest first, counts, no-batch last");
 assert.deepEqual(batchOptions([], 0), [{ value: "", label: "Any batch" }], "no batches and none unnumbered: only Any batch");
+// a picked batch stays in the list when this tab has none of it, so the box never goes blank while the filter is on
+assert.deepEqual(batchOptions([3, 4], 0, "5"), [
+  { value: "", label: "Any batch" }, { value: "5", label: "Batch 05 (0 leads)" }, { value: "4", label: "Batch 04 (1 lead)" }, { value: "3", label: "Batch 03 (1 lead)" },
+], "a picked batch with no leads on this tab stays, with 0 leads");
+assert.deepEqual(batchOptions([3], 0, "none"), [{ value: "", label: "Any batch" }, { value: "3", label: "Batch 03 (1 lead)" }, { value: "none", label: "Not in a batch yet (0 leads)" }], "a picked no-batch stays too");
+assert.deepEqual(batchOptions([3], 0, "abc"), batchOptions([3], 0), "a bad picked value adds nothing");
+assert.deepEqual(batchOptions([3, 3], 0, "3"), batchOptions([3, 3], 0), "a picked batch already in the list is not doubled");
 
 // scrape runs: numbers count every run, oldest is Run 1; options list only runs that still have leads
 const runs = [
@@ -100,10 +109,32 @@ assert.deepEqual([...runNumbers(runs)], [["a", 1], ["b", 2], ["c", 3], ["d", 4]]
 assert.deepEqual(runNumbers([{ ...runs[0], batch_id: "z" }, { ...runs[0], batch_id: "y" }]).get("y"), 1, "same time: the smaller id is first");
 assert.equal(runLabel(runs[1], 1), "Run 1 (Katy, TX, 10 Nov)", "run label from city, state and date");
 assert.equal(runLabel(runs[3], 4), "Run 4 (Sheet import 2026-11-22)", "run label falls back to the name");
-assert.deepEqual(runOptions(runs), [
+const everyLead = new Map(runs.map((r) => [r.batch_id, r.scraped]));
+assert.deepEqual(runOptions(runs, everyLead), [
   { value: "", label: "Any run" }, { value: "d", label: "Run 4 (Sheet import 2026-11-22), 7 leads" },
   { value: "c", label: "Run 3 (Austin, TX, 20 Nov), 12 leads" }, { value: "a", label: "Run 1 (Katy, TX, 10 Nov), 40 leads" },
 ], "run options: newest first, only runs with leads, count at the end");
+assert.deepEqual(runOptions(runs, new Map()), [{ value: "", label: "Any run" }], "no counts yet: only Any run");
+assert.deepEqual(runOptions(runs, new Map([["a", 1]]), "d"), [
+  { value: "", label: "Any run" }, { value: "d", label: "Run 4 (Sheet import 2026-11-22), 0 leads" }, { value: "a", label: "Run 1 (Katy, TX, 10 Nov), 1 lead" },
+], "a picked run stays in the list with 0 leads");
+
+// run counts follow the tab: every lead in the run (batch_metrics.scraped) minus the rejected on All leads, only the rejected on Rejected, only the ready on Ready
+const rejectedIds = ["a", "a", "c", "x"]; // one id per rejected lead; "x" is not a known run
+const readyIds = ["a", "d"];
+const countsFor = (tab: LeadTab) => [...runCounts(tab, runs, rejectedIds, readyIds)];
+assert.deepEqual(countsFor("all"), [["c", 11], ["a", 38], ["b", 0], ["d", 7]], "all tab: run total minus its rejected leads");
+assert.deepEqual(countsFor("rejected"), [["c", 1], ["a", 2], ["b", 0], ["d", 0]], "rejected tab: only the rejected leads");
+assert.deepEqual(countsFor("ready"), [["c", 0], ["a", 1], ["b", 0], ["d", 1]], "ready tab: only the ready leads");
+assert.equal(runCounts("all", runs, ["c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c"], []).get("c"), 0, "all tab never goes below 0 when the totals are older than the rejected list");
+assert.deepEqual(runOptions(runs, runCounts("rejected", runs, rejectedIds, readyIds)), [
+  { value: "", label: "Any run" }, { value: "c", label: "Run 3 (Austin, TX, 20 Nov), 1 lead" }, { value: "a", label: "Run 1 (Katy, TX, 10 Nov), 2 leads" },
+], "run options on the rejected tab list only runs with rejected leads");
+
+// the numbers in the batch choices come from the tab's own leads with no filter on top, so they match the rows you get when you pick a choice
+assert.deepEqual(leadOps(NO_FILTERS, "all"), [NR], "all tab counts leave rejected out");
+assert.deepEqual(leadOps(NO_FILTERS, "rejected"), [RJ], "rejected tab counts only the rejected");
+assert.deepEqual(leadOps(NO_FILTERS, "ready"), leadOps(F(), "ready"), "ready tab counts the ready leads");
 
 // dates are UTC and fixed format
 assert.equal(shortDate("2026-11-26T23:30:00Z"), "26 Nov 2026", "short date");

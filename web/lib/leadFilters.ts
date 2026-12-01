@@ -1,6 +1,6 @@
 // Pure presentation logic for the Leads and Review pages. No supabase import, so scripts/leadfilters_unit.mts runs without env.
 // Filters become a list of plain operations on existing leads columns; the page applies them to the query. Nothing here changes what a query means.
-import { STATUS_GROUPS, humanize, rejectReason, statusesOf } from "./labels";
+import { STATUS_GROUPS, chipStatuses, humanize, rejectReason, statusesOf } from "./labels";
 import { VECTORS, type SignalRecord } from "./types";
 
 const blank = (v: string | null | undefined): v is null | undefined | "" => v == null || v.trim() === "";
@@ -61,7 +61,7 @@ export function leadOps(f: LeadFilters, tab: LeadTab): Op[] {
   else if (tab === "rejected") ops.push({ op: "eq", col: "status", value: "rejected" });
   else {
     ops.push({ op: "neq", col: "status", value: "rejected" });
-    const statuses = f.groups.flatMap(statusesOf);
+    const statuses = f.groups.flatMap(chipStatuses);
     if (statuses.length) ops.push({ op: "in", col: "status", value: statuses });
   }
   if (!blank(f.q)) ops.push({ op: "ilike", col: "name", value: `%${f.q.trim()}%` });
@@ -100,14 +100,18 @@ export const STATUS_CHIPS = STATUS_GROUPS.map((g) => ({ id: g.id, label: g.label
 
 export type Choice = { value: string; label: string };
 
-/** Outreach batch filter: Any batch, then batches newest first with their lead counts, then leads not in a batch yet (if any). */
-export function batchOptions(batchNos: number[], unnumbered: number): Choice[] {
+/**
+ * Outreach batch filter: Any batch, then batches newest first with their lead counts, then leads not in a batch yet (if any). The counts come from the tab's own leads,
+ * so each number matches the rows you get when you pick it. `keep` is the batch picked now: it stays in the list (with 0 leads) when this tab has none of it.
+ */
+export function batchOptions(batchNos: number[], unnumbered: number, keep = ""): Choice[] {
   const counts = new Map<number, number>();
   for (const n of batchNos) counts.set(n, (counts.get(n) ?? 0) + 1);
+  if (/^\d+$/.test(keep) && !counts.has(Number(keep))) counts.set(Number(keep), 0);
   return [
     { value: "", label: "Any batch" },
     ...[...counts].sort((a, b) => b[0] - a[0]).map(([n, c]) => ({ value: String(n), label: `${batchLabel(n)} (${plural(c, "lead")})` })),
-    ...(unnumbered > 0 ? [{ value: "none", label: `Not in a batch yet (${plural(unnumbered, "lead")})` }] : []),
+    ...(unnumbered > 0 || keep === "none" ? [{ value: "none", label: `Not in a batch yet (${plural(unnumbered, "lead")})` }] : []),
   ];
 }
 
@@ -123,14 +127,25 @@ export function runNumbers(runs: RunRow[]): Map<string, number> {
 export const runLabel = (r: Pick<RunRow, "name" | "city" | "state" | "created_at">, n: number): string =>
   `Run ${n} (${r.city && r.state ? `${r.city}, ${r.state}, ${dayMonth(r.created_at)}` : r.name})`;
 
-/** Scrape run filter (More filters): only runs that still have leads, newest first, with the lead count. */
-export function runOptions(runs: RunRow[]): Choice[] {
+/** Scrape run filter (More filters): only runs that have leads on this tab (counts from runCounts), newest first, with the lead count. `keep` is the run picked now: it stays (with 0 leads). */
+export function runOptions(runs: RunRow[], counts: Map<string, number>, keep = ""): Choice[] {
   const nums = runNumbers(runs);
+  const n = (r: RunRow) => counts.get(r.batch_id) ?? 0;
   return [
     { value: "", label: "Any run" },
-    ...[...runs].filter((r) => r.scraped > 0).sort((a, b) => nums.get(b.batch_id)! - nums.get(a.batch_id)!)
-      .map((r) => ({ value: r.batch_id, label: `${runLabel(r, nums.get(r.batch_id)!)}, ${plural(r.scraped, "lead")}` })),
+    ...[...runs].filter((r) => n(r) > 0 || r.batch_id === keep).sort((a, b) => nums.get(b.batch_id)! - nums.get(a.batch_id)!)
+      .map((r) => ({ value: r.batch_id, label: `${runLabel(r, nums.get(r.batch_id)!)}, ${plural(n(r), "lead")}` })),
   ];
+}
+
+/**
+ * Leads per scrape run on a tab. `runs[].scraped` counts every lead in the run, so All leads is that minus the run's rejected leads; Rejected and Ready to draft count their own
+ * leads. `rejectedIds` and `readyIds` hold one run id per rejected or ready lead (the page reads them with the same operations as the tab's rows).
+ */
+export function runCounts(tab: LeadTab, runs: RunRow[], rejectedIds: string[], readyIds: string[]): Map<string, number> {
+  const tally = (ids: string[]) => ids.reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>());
+  const rejected = tally(rejectedIds), ready = tally(readyIds);
+  return new Map(runs.map((r) => [r.batch_id, tab === "ready" ? ready.get(r.batch_id) ?? 0 : tab === "rejected" ? rejected.get(r.batch_id) ?? 0 : Math.max(0, r.scraped - (rejected.get(r.batch_id) ?? 0))]));
 }
 
 /** The sentence at the top of the Leads page; null counts mean the numbers have not loaded yet. */
