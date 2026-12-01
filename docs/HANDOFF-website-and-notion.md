@@ -47,6 +47,15 @@ Rules for editing Notion: never delete, move or edit rows of the Batch databases
 
 ChatGPT project copies: the six files in `MedSpa/` were uploaded there and are now stale. The owner re-uploads: `KodoAI-Cold-Outreach-Writing-Rules.md`, `KodoAI-Med-Spa-ChatGPT-Operating-Guide.md`, `Med-Spa-Touch-1-Research-Master-Prompt.md`, `MedSpa-Project-Memory.md`, `medspa-three-touch-playbook.md`, `Med-Spa-Follow-Up-Master-Prompt.md`.
 
+## Task C: finish the online access (Vercel, started 2026-12-01)
+Done: the web app is deployed to Vercel (project `gtm-os-web`, account schwifty101) and answers at https://gtm-os-web-woad.vercel.app. The Supabase public URL and key are set as Vercel env vars. GitHub Actions CI is green (`.github/workflows/ci.yml`); `deploy-web.yml` is in place and skips itself until `VERCEL_TOKEN` exists. GitHub secrets `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` are set. The web app is browser-only (publishable key plus the owner's login, the database allows only soban@kodoai.xyz), so hosting it online holds no server secret.
+Owner steps still open:
+1. Cloudflare DNS for kodoai.xyz: TXT `_vercel` = `vc-domain-verify=os.kodoai.xyz,713431e2e9bda12df1db`, and CNAME `os` = `2c62117638aa0d09.vercel-dns-017.com` with the proxy OFF (grey cloud). Then verify: `cd web && vercel api -X POST /v9/projects/gtm-os-web/domains/os.kodoai.xyz/verify`, and open https://os.kodoai.xyz.
+2. Supabase, Authentication, URL Configuration: Site URL `https://os.kodoai.xyz`; Redirect URLs add `https://os.kodoai.xyz/**` and `https://gtm-os-web-woad.vercel.app/**` (keep localhost); turn off Allow new users to sign up if it is on. Without this the login email link points at localhost.
+3. Create a Vercel token at vercel.com/account/tokens, then run `gh secret set VERCEL_TOKEN --repo Schwifty101/KodoAI-GTM-OS` and paste it. After that every push to main that changes `web/` deploys to production.
+4. Then check: the login email link opens the live site and the pages load with the owner's data.
+Note: `vercel link` wrote a short-lived `VERCEL_OIDC_TOKEN` into the git-ignored `web/.env.local`; harmless, never commit that file.
+
 ## Small parked follow-ups (none blocks anything)
 - `batches.draft_instruction` is gone (migration 0020 applied). Nothing else pending in the database.
 - Approved drafts are not re-checked at send time (decided not to build: drafts are checked when created and when edited).
