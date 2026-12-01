@@ -1,0 +1,58 @@
+# Handoff: website and Notion checks (written 2026-12-01)
+
+For the next session. The owner is dyslexic: short plain sentences, bullets, one question at a time. Read `docs/HANDOFF.md` section 0 and `CLAUDE.md` first. This file covers the two things the OS cannot do itself.
+
+## Where things stand
+- The Touch 1 rewrite is merged to `main`, pushed (GitHub `Schwifty101/KodoAI-GTM-OS`, `main` at 904bbdd) and deployed to the VM (checked on 2026-12-01). Migrations 0001 to 0020 are applied.
+- 66 Batch 03 drafts are written with the new text (story and builder openers) and wait for the owner's approval on `/drafts`. Nothing has been sent. `sending_on` is OFF. `recontact_on` is OFF. The email footer is empty by the owner's choice.
+- The Queue tab setting `sheet_queue_size` is 1000: the daily job (13:00 UTC) puts every named no-buyer lead without an email on the Queue tab. It tops up only as the owner pastes emails for waiting rows.
+- The Leads page hides rejected leads from All leads and shows them on a Rejected tab. Nothing is deleted.
+- The owner's next steps are in `docs/HANDOFF.md` section 0 (i). Do not send, approve leads or turn on sending or recontact for him.
+
+## Task A: check the kodoai.xyz website against the emails
+Why: a med spa owner may look KodoAI up after the first email. The website must not claim more than the emails do, and every claim must be true.
+The OS cannot touch the website. Only the owner edits it. A session can help by opening each page (read only, browser tool) and listing every factual claim with a verdict.
+
+What an email may say about Soban (the only confirmed facts; authority: `MedSpa/KodoAI-Cold-Outreach-Writing-Rules.md`, section Confirmed facts):
+- He is the founder of KodoAI and builds custom AI systems (AI call agents, an operating system, ad automations, agentic pipelines).
+- One system he built runs inquiries and intake for a firm and is in use there. The firm is not to be named, and not described as a law firm in med spa material.
+- He builds systems that answer new inquiries fast, including after hours.
+- As a customer he once got a call back more than a month after an inquiry and lost interest.
+Not allowed anywhere: any named client; "we've worked with" or "we work with"; Rolls-Royce, Saudi Aramco, Patagonia (that work was the owner's father's at other employers, and KodoAI is not a Bluegile subsidiary); any med spa client, result, number or guarantee.
+
+Website items flagged in the owner's ChatGPT review (unverified by me: I never saw the site; check each one):
+- Hide or remove the legal page and its navigation links (the owner intends to).
+- "Systems we have already built end to end": replace unless every claim shown can be proved.
+- Med spa examples that read like finished client deployments: label as illustrations or remove.
+- Absolutes and outcome claims ("no consult booked that cannot be honored", anything that implies guaranteed results): remove.
+- Assumptions that every visitor loses inquiries, adds coordinator hours or gets most inquiries through Instagram: remove.
+- Statements about delivery, integrations, privacy and support: they must match what KodoAI can really provide.
+- The paid diagnostic and the shadow-mode test shown as the standard process: ask the owner if that is really how he works; the copy must match.
+- Wanted: present KodoAI as a custom AI and software partner for med spas; lead with outcomes the buyer understands; show inquiry to booking, capacity and rebooking as examples of work, scoped per practice; explain the first engagement (conversation, assessment, agreed scope, build, testing, support); a short founder section with only supportable experience; an illustrative demo only if clearly labelled as fictional.
+Open question for the owner: is his father actively involved in KodoAI? Only say so on the site if it is true and the role is described accurately.
+Output wanted: a table of claim, page, verdict (true and provable, reword, remove), proposed wording. Then the owner edits the site.
+
+## Task B: Notion leftovers
+Pages (Notion):
+- Tracker: https://app.notion.com/p/462cc5546c5082b3bab2818d126b4029 (now has a banner linking to the two pages below).
+- Current rules: https://app.notion.com/p/428cc5546c508124baffe25ac1c74f4e ("Touch 1 rules (current, 2026-11-30)").
+- Archive of the old rules: https://app.notion.com/p/428cc5546c5081d396def20bddb71a5f (retired, kept word for word).
+Already done: old rules archived, new rules written, credibility section and old templates removed from the tracker body. The Batch01 to Batch03 databases and rows were NOT touched and must stay as they are (they hold the history of sent emails, including the old line).
+Leftovers for the owner to decide, then a session can do the edit:
+1. The "Which database is live" callout on the tracker still says to write new prospects to Batch03. The OS now holds new leads (Batch 03 is full, Batch 04 is filling). Reword it, or keep it until Batch 03 has about 100 unique sends.
+2. The "Signal-led requirements" and "Relevance-led requirements" lists and "Evidence and database fields" still use those words. They are research notes (private call prep) now, not email text. Reword if wanted.
+3. Step 5 still tells the reader to log sends by hand in Batch03 and set Next Follow-ups. Decide whether the OS replaces the manual log.
+4. The workspace page "Operating Rules" (Document Hub) was not checked; a search for the old line found no match there.
+Rules for editing Notion: never delete, move or edit rows of the Batch databases; archive instead of deleting; no email addresses or keys in pages.
+
+ChatGPT project copies: the six files in `MedSpa/` were uploaded there and are now stale. The owner re-uploads: `KodoAI-Cold-Outreach-Writing-Rules.md`, `KodoAI-Med-Spa-ChatGPT-Operating-Guide.md`, `Med-Spa-Touch-1-Research-Master-Prompt.md`, `MedSpa-Project-Memory.md`, `medspa-three-touch-playbook.md`, `Med-Spa-Follow-Up-Master-Prompt.md`.
+
+## Small parked follow-ups (none blocks anything)
+- `batches.draft_instruction` is gone (migration 0020 applied). Nothing else pending in the database.
+- Approved drafts are not re-checked at send time (decided not to build: drafts are checked when created and when edited).
+- The By opener table on Metrics is overall and follows the Angles batch filter. With about 100 sends per opener only large differences show: judge by what replies say, and run at least two batches per opener.
+- The 2 capacity leads in Batch 03 have no Touch 1 text yet (reject reason "no first email text for this focus yet"). A later test needs capacity and rebooking openers.
+- A greeting for a name like "Dr Jane" (no period) would read "Dr,"; none exists today.
+- Once the Batch 03 role-address contact passes 60 days (about 2026-12-16), a Batch-03-only `recontact` run with allowance 0 refuses until that row is handled.
+- Hunter free credits reset next month; autopilot is ON but paused "out of credits" until Resume (set its limit first).
+- Design, plan and review notes: `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`, `docs/superpowers/plans/2026-11-30-touch1-rewrite.md`.

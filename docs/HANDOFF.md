@@ -1,4 +1,4 @@
-# HANDOFF: KodoAI GTM OS (updated 2026-11-30)
+# HANDOFF: KodoAI GTM OS (updated 2026-12-01)
 
 Notes dated before 2026-11-29 are history and section 0 wins.
 
@@ -8,11 +8,7 @@ Read section 0, then `CLAUDE.md`. Section 0 is the current state and is enough t
 
 ### (a) Status (2026-11-29; this block wins over the dated notes below)
 
-> **WARNING: the VM still runs the OLD drafter until the `touch1-rewrite` branch is merged and deployed (queue idle).**
-> Until then do NOT press Write drafts in the UI and do NOT press Resume on autopilot. The old drafter writes the old model-written Touch 1
-> (with the "We've worked with" line), and the old `check-drafts` holds owner edits with `missing_credibility`.
-> Draft from the Mac on this branch instead: `uv run python -m gtm.cli draft --batch-no N`.
-> Until the deploy also do NOT edit a draft on `/drafts` and do NOT press Reset: both queue a job on the VM, which still runs the old checks and would hold the new text with `missing_credibility`. Approving drafts is safe (it only writes to the database). Read and approve; deploy before editing.
+> **Merged, pushed and deployed on 2026-12-01.** `main` is at 904bbdd and the VM runs it (checked on the VM: `opener_for` is there, `draft_touch1` and the old prompt file are gone). The old warnings no longer apply: editing drafts, Reset, Write drafts and autopilot Resume are safe again. Migration 0020 (dropped the unused `batches.draft_instruction`) is applied.
 
 | Area | Status |
 |---|---|
@@ -24,7 +20,7 @@ Read section 0, then `CLAUDE.md`. Section 0 is the current state and is enough t
 | Autopilot, yield-aware walk, Serper key fallback, unique open-job index (migration 0016) | BUILT, deployed. Autopilot is ON but idle at `paused: out of credits` (all 4 Hunter free keys spent; resets next month; set the limit before pressing Resume, default form value is $2, stored $15) |
 | UI redesign (2026-11-28) | BUILT, pushed: design system, display settings, all 11 pages. Spec `docs/superpowers/specs/2026-11-28-ui-usability-design.md` |
 | First real send | NOT DONE. `sending_on` OFF. 75 selected leads await the owner's approval on `/review` (63 Batch 03, 12 Batch 04); the replace script was RUN on 2026-11-30 at the owner's request (4 old drafts replaced and back to `drafted`, unapproved; 1 capacity draft cancelled and its lead back in the selected pool), and Batch 03 was drafted on the Mac with the new text the same day (62 new drafts plus the 4 replaced; 2 capacity leads skipped; 38 story and 28 builder; all with no check problems). The owner now reviews on `/drafts` and approves. The 2 skipped capacity leads have no `reject_reason` yet (drafted before that fix); the next `draft --batch-no 3` marks them `no_touch1_text`, so `/drafts` lists them under Skipped |
-| Email copy and angle strategy | DECIDED 2026-11-30 and BUILT on branch `touch1-rewrite` (not merged, not pushed, not deployed). Touch 1 is fixed text with two openers (`story`, `builder`) tagged in `touches.opener`; Touch 2 and 3 are fixed text; no named clients; Metrics "By opener" (follows the batch filter of the Angles table); early re-contact of Batch 03 (`release-early`, `recontact --only-source-ref`); one-off `scripts/replace_old_touch1.py`. Migration 0019 (`touches.opener`) is applied (owner's yes 2026-11-30); the deployed worker does not use it until the deploy. Spec `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`, plan `docs/superpowers/plans/2026-11-30-touch1-rewrite.md`, summary `docs/NEXT-email-strategy.md` |
+| Email copy and angle strategy | DECIDED 2026-11-30 and BUILT, MERGED to main, pushed and DEPLOYED 2026-12-01. Touch 1 is fixed text with two openers (`story`, `builder`) tagged in `touches.opener`; Touch 2 and 3 are fixed text; no named clients; Metrics "By opener" (follows the batch filter of the Angles table); early re-contact of Batch 03 (`release-early`, `recontact --only-source-ref`); one-off `scripts/replace_old_touch1.py`. Migration 0019 (`touches.opener`) is applied (owner's yes 2026-11-30) and the deployed worker uses it. Migration 0020 (dropped the unused `batches.draft_instruction`) is applied too. Spec `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`, plan `docs/superpowers/plans/2026-11-30-touch1-rewrite.md`, summary `docs/NEXT-email-strategy.md` |
 
 Plans: `docs/superpowers/plans/` (roadmap `2026-11-12-gtm-os-roadmap.md`; Plans 6-9 and the UI spec are dated 2026-11-24 to 2026-11-28). Design: `docs/superpowers/specs/2026-11-12-gtm-os-operating-layer-design.md`.
 
@@ -43,7 +39,7 @@ Applying a migration: psql through the Tokyo pooler, see the memory note and sec
 
 | Item | Fact |
 |---|---|
-| Supabase | Project KodoAI-GTM-OS, id `alvxsbnfthvaiquhytig`, Tokyo. Migrations 0001-0019 all applied (0020, dropping the unused `batches.draft_instruction`, is written but NOT applied: apply it only after the deploy and with the owner's yes) (0019 touches.opener, 0016 jobs_open_unique, 0017 metrics events, 0018 contact_history; applied with psql via the Tokyo pooler `aws-0-ap-northeast-1.pooler.supabase.com:5432`, user `postgres.alvxsbnfthvaiquhytig`, password `SUPABASE_DB_PASSWORD`; earlier ones were (0013 Plan 4 draft/send columns, 0014 `mailboxes.allowance_today`/`allowance_date`, 0015 Plan 5 `sheet_rows` table and `leads.owner_linkedin`): 0009 job heartbeat, 0010 `coverage` + `leads.batch_no` + `leads.tz`, 0011 `claim_job(include_test)` (a live worker never claims test-marked jobs), 0012 `batch_no_spend` view |
+| Supabase | Project KodoAI-GTM-OS, id `alvxsbnfthvaiquhytig`, Tokyo. Migrations 0001-0020 all applied (0020 dropped the unused `batches.draft_instruction` on 2026-12-01) (0019 touches.opener, 0016 jobs_open_unique, 0017 metrics events, 0018 contact_history; applied with psql via the Tokyo pooler `aws-0-ap-northeast-1.pooler.supabase.com:5432`, user `postgres.alvxsbnfthvaiquhytig`, password `SUPABASE_DB_PASSWORD`; earlier ones were (0013 Plan 4 draft/send columns, 0014 `mailboxes.allowance_today`/`allowance_date`, 0015 Plan 5 `sheet_rows` table and `leads.owner_linkedin`): 0009 job heartbeat, 0010 `coverage` + `leads.batch_no` + `leads.tz`, 0011 `claim_job(include_test)` (a live worker never claims test-marked jobs), 0012 `batch_no_spend` view |
 | Google accounts (owner-confirmed 2026-11-14) | Workspace admin `soban@sobanahmad.dev` (primary domain `sobanahmad.dev`, secondary `kodoai.xyz`, paid plan). Sending mailbox `soban@kodoai.xyz`: owns GCP project `kodoai-gtm-os` (number 343452321933), which holds only the Gmail API Desktop OAuth client (consent screen Internal; the client file and token live in git-ignored `.secrets/`). Personal `sobanahmad2003@gmail.com`: the `gcloud` login and owner of `gen-lang-client-0603350481` (Vertex Gemini and the Google credit). Two projects, two jobs; the OS never logs into `sobanahmad.dev` |
 | GCP | Project `gen-lang-client-0603350481`, full pay-as-you-go account (upgraded before 2027-02-09, nothing is deleted). Budget alert "GTM OS monthly" $20 USD at 50/90/100 percent (warns, does not cap). `allow_paid_gemini` (off by default) is the only Gemini spend guard |
 | GCP APIs enabled | compute, secretmanager, cloudbilling, apikeys, billingbudgets, geocoding-backend (plus pre-existing iap) |
@@ -135,11 +131,11 @@ Concise answers; no assumptions; verify before claiming; one question at a time 
 ### (i) First steps for the next session, in order
 
 1. The owner reviews the Batch 03 drafts on `/drafts` (sample first, edit in place if needed) and approves them. The replace script already ran on 2026-11-30 (4 old drafts replaced and back to `drafted`, unapproved; 1 capacity draft cancelled, its lead back in the selected pool) and Batch 03 was drafted on the Mac the same day (66 drafts, 38 story and 28 builder, 2 capacity leads skipped). Do not run `scripts/replace_old_touch1.py` again.
-2. Deploy only with the queue idle, and only after the owner says yes (the branch is not merged). A queued `redraft` job that still carries the old instruction argument fails cleanly after the deploy.
+2. Deployed on 2026-12-01 (main at 904bbdd). Future deploys: only with the queue idle (a deploy cancels a running job).
 3. Owner approves leads on `/review`, decides the footer (opt-out line, postal address), then starts the first real send himself (ramp 20, +3 a day). Batch 03 follow-ups (Touch 2 and 3) were never sent: plan them.
 4. `recontact_on` is the owner's switch, off until he decides. Up to 29 contacts (27 expected after the decision-maker check; one is a provider, one other is not a decision-maker) are the early-release set (`release-early --source-ref Batch03`); the `recontact_early_release` list is never emptied after use, which is safe (a round-2 lead's own sent touches go through the normal days test); the role-address Batch 03 row passes 60 days about 2026-12-16, after which a Batch-03-only `recontact` run with allowance 0 refuses until that row is handled.
 5. Hunter reset next month: set the autopilot limit, press Resume.
-6. Outside this repo: the Notion tracker page and the ChatGPT project copies of the `MedSpa/` files may still carry the old "We've worked with ..." line and need the owner's edit or re-upload. The kodoai.xyz website claims are also outside this repo.
+6. Outside this repo: the Notion tracker page and the ChatGPT project copies of the `MedSpa/` files may still carry the old "We've worked with ..." line and need the owner's edit or re-upload. The kodoai.xyz website claims are also outside this repo. Details and the exact checks: `docs/HANDOFF-website-and-notion.md`.
 
 Remaining small follow-up: Alaska/Hawaii UTC-day ramp edge (no AK/HI leads). (The other four small follow-ups, test-batch sweep, reply tests on a fixture mailbox, stamped allowance and the redraft edit guard, are in PR #14.)
 

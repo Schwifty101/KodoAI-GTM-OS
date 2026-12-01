@@ -1,6 +1,6 @@
 # Email copy and angle strategy
 
-Status: **DECIDED 2026-11-30 and built on branch `touch1-rewrite` (not merged, not pushed, not deployed).** Design: `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`. Plan: `docs/superpowers/plans/2026-11-30-touch1-rewrite.md`. What is open now is in `docs/HANDOFF.md` section 0. The notes below are history (parked 2026-11-12, unparked 2026-11-29). The decision is at the bottom.
+Status: **DECIDED 2026-11-30 and built, merged to main, pushed and deployed 2026-12-01.** Design: `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`. Plan: `docs/superpowers/plans/2026-11-30-touch1-rewrite.md`. What is open now is in `docs/HANDOFF.md` section 0. The notes below are history (parked 2026-11-12, unparked 2026-11-29). The decision is at the bottom.
 
 ## What to finalise
 1. The instruction documents for email drafting: `MedSpa/` (source of truth), the condensed copy `gtm/data/signal_prompt.md`, and the mechanical checks in `gtm/draft.py` (`check_draft`). Touch 1 is now fixed text in `gtm/draft.py`; the old Touch 1 prompt file is gone.
