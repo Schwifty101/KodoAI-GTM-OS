@@ -67,3 +67,6 @@ bash deploy/deploy.sh gtm-worker us-west1-b
 - Run it on the Mac, only when the job queue is idle.
 - Details: `docs/runbooks/cloud-runner.md`.
 - A web deploy does not touch the worker. A worker deploy does not touch the web app.
+
+## Do not connect the Vercel project to GitHub
+`vercel link` connects the project to the GitHub repo by itself. Vercel then builds every push from the repo root, where there is no web app, and each build fails and emails the owner. On 2026-12-01 this was undone with `vercel git disconnect --yes` (run in `web/`). Deploys go only through GitHub Actions (`deploy-web.yml`) or by hand (`cd web && vercel deploy --prod`). If you ever run `vercel link` again, disconnect Git right after.
