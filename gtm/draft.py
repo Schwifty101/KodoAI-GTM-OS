@@ -214,9 +214,14 @@ def run_followups(db, today: date) -> int:
             continue
         if blocked_reason(lead, suppressed, set()):
             continue
+        try:
+            first = owner_first_name(lead["owner_name"])
+        except ValueError as e:  # a bad name on one sent lead must not fail the whole pass
+            _skip(lead, str(e))
+            continue
         with spend_context(lead_id=lead["id"]):
             subject = "Re: " + re.sub(r"^Re:\s*", "", t1["subject"])
-            body = build_followup(n, owner_first_name(lead["owner_name"]), lead["name"], t1["objective"])
+            body = build_followup(n, first, lead["name"], t1["objective"])
             _store(db, lead, n, subject, _with_footer(body), t1["objective"], today, thread_id=t1["gmail_thread_id"])  # In-Reply-To is resolved at send time
         done += 1
     return done

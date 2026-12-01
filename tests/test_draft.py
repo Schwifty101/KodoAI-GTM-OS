@@ -346,6 +346,20 @@ def test_followup_needs_no_gmail(world):
 
 
 @pytest.mark.db
+def test_followups_skip_a_lead_with_a_title_name_and_carry_on(world, capsys):
+    db, bid, mbs = world
+    a, b = lead_row(db, 0), lead_row(db, 1)
+    bad, good = sorted((a, b), key=lambda r: r["id"])  # run_followups walks by id, so the bad name comes first
+    db.table("leads").update({"owner_name": "Dr. Jane Smith"}).eq("id", bad["id"]).execute()  # would greet "Dr.,"
+    for r in (bad, good):
+        sent_touch1(db, r["id"], mbs[0]["id"], "2026-11-10")
+    assert run_followups(db, date(2026, 11, 13)) == 1  # only the good lead
+    assert "skipped Glow Med Spa: no owner name" in capsys.readouterr().err
+    assert db.table("touches").select("id").eq("lead_id", bad["id"]).eq("touch_no", 2).execute().data == []
+    assert db.table("touches").select("id").eq("lead_id", good["id"]).eq("touch_no", 2).execute().data
+
+
+@pytest.mark.db
 def test_a_cancelled_touch_2_does_not_strand_touch_3(world):
     db, bid, mbs = world
     lid = lead_row(db, 0)["id"]
