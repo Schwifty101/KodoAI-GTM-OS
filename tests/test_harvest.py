@@ -75,3 +75,17 @@ def test_budget_cap_stops_lookups_without_failing_the_run():
     assert harvest_finder(c, lambda q: LI)(LEAD) == []
     with pytest.raises(HarvestBudget):
         c.profile("https://www.linkedin.com/in/x")
+
+
+def test_profile_find_email_flag_is_sent_and_defaults_true():
+    sent = []
+
+    def http(path, params, key):
+        if path != "/users/my-api-user":
+            sent.append(params["findEmail"])
+        return 200, {"usage": {"balance": 1.0}, "element": {}}
+
+    c = HarvestClient("k", 1.0, http=http, log=lambda *a: None)
+    c.profile("u")
+    c.profile("u", find_email=False)
+    assert sent == ["true", "false"]

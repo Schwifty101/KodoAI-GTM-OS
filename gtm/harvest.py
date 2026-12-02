@@ -26,7 +26,8 @@ def _http(path: str, params: dict, key: str) -> tuple[int, dict]:
 
 
 class HarvestClient:
-    def __init__(self, key: str, budget_usd: float, http=_http, log=None, batch_id: str | None = None):
+    def __init__(self, key: str, budget_usd: float, http=_http, log=None, batch_id: str | None = None, flat_cost: float | None = None):
+        self.flat_cost = flat_cost  # fixed USD per profile: skips the two balance reads (needed when calls run in threads)
         self.key, self.http, self.budget, self.spent = key, http, budget_usd, 0.0
         self.log = log or (lambda usd, note: log_cost("harvest", 1, usd, batch_id=batch_id, note=note))
 
@@ -36,14 +37,14 @@ class HarvestClient:
             raise RuntimeError(f"harvest balance failed: {status}")
         return float(body["usage"]["balance"])
 
-    def profile(self, url: str) -> dict | None:
-        """One profile with email search. None if Harvest has no such profile. Raises HarvestBudget once the cap is reached."""
+    def profile(self, url: str, find_email: bool = True) -> dict | None:
+        """One profile, with email search unless find_email is False (cheaper). None if Harvest has no such profile. Raises HarvestBudget once the cap is reached."""
         budget.require("harvest", 0.01)
         if self.spent >= self.budget:
             raise HarvestBudget(f"Harvest spend cap ${self.budget:.2f} reached")
-        before = self._balance()
-        status, body = self.http("/linkedin/profile", {"query": url, "main": "true", "findEmail": "true"}, self.key)
-        cost = max(before - self._balance(), 0.0)
+        before = None if self.flat_cost is not None else self._balance()
+        status, body = self.http("/linkedin/profile", {"query": url, "main": "true", "findEmail": "true" if find_email else "false"}, self.key)
+        cost = self.flat_cost if before is None else max(before - self._balance(), 0.0)
         self.spent += cost
         self.log(cost, f"profile:{url}")
         if status in (401, 402, 403):

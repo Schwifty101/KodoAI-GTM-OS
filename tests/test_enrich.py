@@ -242,6 +242,14 @@ def test_retry_named_only_skips_unnamed_no_buyer(cleaned):
     assert seen == []  # all four are now no_buyer: named_only alone retries none
 
 
+def test_only_ids_limits_the_run_to_those_leads(cleaned):
+    db, bid = cleaned
+    ids = {r["place_id"]: r["id"] for r in db.table("leads").select("id,place_id").eq("batch_id", bid).execute().data}
+    seen = []
+    run_enrich(db, [lambda lead: seen.append(lead["domain"]) or []], bid, only_ids={ids["TEST_0"], ids["TEST_2"]})
+    assert sorted(seen) == ["spa0.com", "spa2.com"]
+
+
 def test_enrich_parser_accepts_named_only():
     from gtm.cli import build_parser
 

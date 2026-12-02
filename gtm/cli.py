@@ -268,6 +268,13 @@ def cmd_label_sent(a: argparse.Namespace) -> None:
     print(run_label_sent(db, gmail_service(boxes[0]["address"]), boxes[0]["id"], confirm=a.confirm))
 
 
+def cmd_queue_links(a: argparse.Namespace) -> None:
+    from gtm.queue_links import run_queue_links
+
+    client = HarvestClient(get_settings().harvest_api_key, a.harvest_budget, flat_cost=0.004)
+    print(run_queue_links(get_db(), serper_search, client, limit=a.limit, confirm=a.confirm))
+
+
 def cmd_renumber_batch(a: argparse.Namespace) -> None:
     db = get_db()
     drafted = len(fetch_all(lambda: db.table("leads").select("id").eq("batch_no", a.from_no).eq("status", "drafted").order("id"))) if a.include_drafted else 0
@@ -403,6 +410,11 @@ def build_parser() -> argparse.ArgumentParser:
     ls.add_argument("--mailbox", help="mailbox ADDRESS; defaults to the only mailbox when exactly one exists")
     ls.add_argument("--confirm", action="store_true")
     ls.set_defaults(fn=cmd_label_sent)
+    ql = sub.add_parser("queue-links", help="find and confirm owner LinkedIn profiles for waiting Queue leads (dry run unless --confirm)")
+    ql.add_argument("--limit", type=int)
+    ql.add_argument("--harvest-budget", type=float, default=1.50, help="USD cap on HarvestAPI spend this run")
+    ql.add_argument("--confirm", action="store_true")
+    ql.set_defaults(fn=cmd_queue_links)
     t = sub.add_parser("tz-backfill", help="set tz on leads that have none (free)")
     t.set_defaults(fn=cmd_tz_backfill)
     rc = sub.add_parser("recontact", help="re-verify and re-enter released past contacts as new leads (dry run unless --confirm; Apply needs --limit)")

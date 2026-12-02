@@ -95,8 +95,13 @@ def pull_sheet_only(db, svc, sheet_id: str) -> int:
 
 
 def _row(lead: dict) -> list[str]:
-    url = "https://www.linkedin.com/search/results/people/?keywords=" + quote_plus(f"{lead['owner_name']} {lead['name']}")
+    url = lead.get("owner_linkedin") or "https://www.linkedin.com/search/results/people/?keywords=" + quote_plus(f"{lead['owner_name']} {lead['name']}")
     return [lead["name"], lead["owner_name"], lead.get("domain") or "", url, "", "waiting", lead["id"]]
+
+
+def refresh_links(out: list[list[str]], links: dict[str, str]) -> list[list[str]]:
+    """Column D of rows already on the tab becomes the lead's owner_linkedin when it has one; email, state and lead id stay."""
+    return [[*r[:3], links.get(r[6]) or r[3], *r[4:]] for r in out]
 
 
 def _in(db, table: str, cols: str, key: str, ids: list[str]) -> list[dict]:
@@ -150,8 +155,10 @@ def run_queue(db, svc, pool, sheet_id: str, size: int, confirm: bool = False) ->
     db_waiting = [r["lead_id"] for r in fetch_all(lambda: db.table("sheet_rows").select("lead_id").eq("queue_state", "waiting").order("id")) if r["lead_id"]]
     out = [rows[i] if i in rows else None for i in db_waiting]
     missing = [i for i, o in zip(db_waiting, out) if o is None]
-    back = {r["id"]: _row(r) for r in _in(db, "leads", "id,name,owner_name,domain", "id", missing)}
+    back = {r["id"]: _row(r) for r in _in(db, "leads", "id,name,owner_name,domain,owner_linkedin", "id", missing)}
     out = [[*o[:5], "waiting", o[6]] if o else back[i] for i, o in zip(db_waiting, out) if o or i in back]
+    links = {r["id"]: r["owner_linkedin"] for r in _in(db, "leads", "id,owner_linkedin", "id", [r[6] for r in out]) if r["owner_linkedin"]}
+    out = refresh_links(out, links)
     new = select_queue(db, max(0, size - len(out)))
     if len(new) < size - len(out):  # short of candidates: pull named sheet-only rows in (free), then look again
         pull_sheet_only(db, svc, sheet_id)

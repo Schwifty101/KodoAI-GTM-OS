@@ -42,9 +42,11 @@ def _contact(seen: list[dict]) -> dict:
             "email_source": best.get("source"), "email_verified": False}
 
 
-def run_enrich(db, finders: list, batch_id: str, limit: int | None = None, retry_no_buyer: bool = False, named_only: bool = False) -> dict[str, int]:
+def run_enrich(db, finders: list, batch_id: str, limit: int | None = None, retry_no_buyer: bool = False, named_only: bool = False, only_ids: set[str] | None = None) -> dict[str, int]:
     statuses = [Status.CLEANED.value] + ([Status.NO_BUYER.value] if retry_no_buyer else [])
     q = db.table("leads").select("id,status,domain,name,city,owner_name,owner_title,owner_email").eq("batch_id", batch_id).in_("status", statuses)
+    if only_ids is not None:  # a pilot on chosen leads (e.g. the Queue tab's waiting rows) instead of the whole batch
+        q = q.in_("id", sorted(only_ids))
     named_only = named_only and retry_no_buyer  # no-op without a retry
     rows = (q.limit(limit) if limit and not named_only else q).execute().data
     if named_only:  # unnamed no_buyer leads are the parked bucket: skip them before any finder runs; limit counts what is left
