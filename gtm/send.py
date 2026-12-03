@@ -211,7 +211,9 @@ def _is_auth_failure(e: Exception) -> bool:
     from google.auth.exceptions import RefreshError
     from googleapiclient.errors import HttpError
 
-    return isinstance(e, RefreshError) or (isinstance(e, HttpError) and e.resp.status in (401, 403)) or (isinstance(e, RuntimeError) and str(e).startswith("Gmail token"))
+    if isinstance(e, HttpError) and e.resp.status == 403:  # Gmail also sends 403 for rate limits and backend hiccups: transient, not a token problem
+        return not any(r in str(e.content).lower() for r in ("ratelimitexceeded", "backenderror"))
+    return isinstance(e, RefreshError) or (isinstance(e, HttpError) and e.resp.status == 401) or (isinstance(e, RuntimeError) and str(e).startswith("Gmail token"))
 
 
 def send_tick(db, gmail_for, llm, now: datetime | None = None, settings: Settings | None = None, force: bool = False, anytime: bool = False, mailbox_id: str | None = None, **fetchers) -> dict:

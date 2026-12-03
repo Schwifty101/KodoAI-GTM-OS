@@ -779,3 +779,25 @@ def test_without_the_send_anytime_setting_a_saturday_tick_sends_nothing(world):
     (l,) = make_leads(db, bid, mb, 1, touch_status="approved")
     out = _tick(db, Gmail(), mailbox_id=mb["id"], now=SATURDAY)
     assert out["scheduled"] == 0 and out["send"].get("sent", 0) == 0 and touch(db, l["id"])["status"] == "approved"
+
+
+def _http(status, reason_json=b"{}"):
+    from types import SimpleNamespace
+
+    from googleapiclient.errors import HttpError
+
+    return HttpError(SimpleNamespace(status=status, reason="x"), reason_json)
+
+
+@pytest.mark.parametrize("status,body,auth", [
+    (403, b'{"error":{"errors":[{"reason":"userRateLimitExceeded"}]}}', False),  # Gmail's transient 403s must not pause the mailbox
+    (403, b'{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}', False),
+    (403, b'{"error":{"errors":[{"reason":"backendError"}]}}', False),
+    (403, b'{"error":{"errors":[{"reason":"insufficientPermissions"}]}}', True),
+    (403, b"", True),
+    (401, b"{}", True),
+])
+def test_only_real_token_failures_count_as_auth(status, body, auth):
+    from gtm.send import _is_auth_failure
+
+    assert _is_auth_failure(_http(status, body)) is auth
