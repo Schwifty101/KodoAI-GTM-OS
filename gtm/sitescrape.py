@@ -124,21 +124,18 @@ def http_fetch(url: str) -> str | None:
 
 
 def fetch_with_fallback(url: str) -> str | None:
-    """Direct fetch; only when it is blocked (and the setting is on) try Serper, then Apify (cheapest first)."""
-    from gtm import apify, search  # late: both import paid-call plumbing
+    """Direct fetch; only when it is blocked (and the setting is on) try Serper. No Apify step: it rescued about 3% of leads for ~$14 a month (owner decision 2026-12-03)."""
+    from gtm import search  # late: imports paid-call plumbing
     from gtm.budget import BudgetExceeded
     from gtm.settings_store import setting
 
     text, outcome = fetch_page(url)
     if outcome != "blocked" or not setting("fetch_fallback"):
         return text
-    for route in (search.serper_scrape, apify.crawl_page):
-        try:
-            got = route(url)
-        except BudgetExceeded:
-            raise
-        except Exception:
-            continue
-        if got and len(got) >= MIN_TEXT and not _is_challenge(got):
-            return got
-    return None
+    try:
+        got = search.serper_scrape(url)
+    except BudgetExceeded:
+        raise
+    except Exception:
+        return None
+    return got if got and len(got) >= MIN_TEXT and not _is_challenge(got) else None

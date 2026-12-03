@@ -1,4 +1,4 @@
-# HANDOFF: KodoAI GTM OS (updated 2026-12-01)
+# HANDOFF: KodoAI GTM OS (updated 2026-12-03)
 
 Notes dated before 2026-11-29 are history and section 0 wins.
 
@@ -6,7 +6,13 @@ Read section 0, then `CLAUDE.md`. Section 0 is the current state and is enough t
 
 ## 0. Where things stand (2026-11-29)
 
-### (0) 2026-12-01: morning window and Cold Email label
+### (0) 2026-12-03: Queue LinkedIn links, caps, no Apify page fallback
+- `queue-links [--limit N] [--harvest-budget 1.50] [--confirm]` (`gtm/queue_links.py`): Serper finds the owner's LinkedIn URL, Harvest confirms name and company (flat $0.004 per profile, 8 threads), saved to `leads.owner_linkedin`, shown in Queue column D. First run: 61 of 232 waiting leads have a link; the rest keep the people-search link. Skips a lead on a network error and stops cleanly at a budget cap.
+- `cap_harvest_usd_day` raised to 1.5 and `cap_serper_queries_day` to 1500 by the owner (2026-12-02). Autopilot resumed 2026-12-02 (limit $15, clock restarted twice).
+- `fetch_with_fallback` (`gtm/sitescrape.py`) now tries Serper's scrape only. The Apify `crawl_page` step is gone (owner decision 2026-12-03: it handled about 10% of blocked pages, touched 48 leads of which 6 progressed, cost about $14 a month at 840 leads). `apify.crawl_page` is now unused.
+- Cost plan agreed in chat 2026-12-03: buy Hunter Starter ($49 a month) and one Apify $20 plan on one key; Serper $50 packs as needed; skip Harvest, Prospeo paid, Icypeas, Anymail, ContactOut.
+
+### (1) 2026-12-01: morning window and Cold Email label
 
 - Sends are placed Mon-Fri 7:00-11:00 in each lead's local time (null tz = America/Chicago), spaced 2 to 5 minutes apart per mailbox (replaces the uniform random time between 9:00 and 16:00). The Send page text and the "Mon-Fri 7-11 window" setting label are updated; the send_anytime rehearsal setting is unchanged.
 - Every sent thread gets the Gmail label "Cold Email" after the send (best effort: a label failure never changes a touch from `sent` and never blocks sending). New CLI `label-sent [--confirm]` labels earlier sends (dry run by default, idempotent).

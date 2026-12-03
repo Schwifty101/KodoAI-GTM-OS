@@ -60,10 +60,15 @@ def test_fallback_not_called_when_setting_off(monkeypatch, calls):
     assert sitescrape.fetch_with_fallback("u") is None and calls == []
 
 
-def test_fallback_tries_serper_then_apify_when_blocked(monkeypatch, calls):
+def test_fallback_uses_serper_only_never_apify(monkeypatch, calls):
     monkeypatch.setattr(sitescrape, "fetch_page", lambda u: (None, "blocked"))
-    monkeypatch.setattr(apify, "crawl_page", lambda u: calls.append("apify") or "x" * 300)
-    assert sitescrape.fetch_with_fallback("u") == "x" * 300 and calls == ["serper", "apify"]
+    monkeypatch.setattr(search, "serper_scrape", lambda u: calls.append("serper") or "x" * 300)
+    assert sitescrape.fetch_with_fallback("u") == "x" * 300 and calls == ["serper"]
+
+
+def test_serper_miss_does_not_fall_through_to_apify(monkeypatch, calls):
+    monkeypatch.setattr(sitescrape, "fetch_page", lambda u: (None, "blocked"))
+    assert sitescrape.fetch_with_fallback("u") is None and calls == ["serper"]
 
 
 def test_fallback_rejects_a_challenge_page_from_the_service(monkeypatch, calls):
