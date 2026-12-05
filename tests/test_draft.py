@@ -342,7 +342,7 @@ def test_followup_needs_no_gmail(world):
     db.table("touches").update({"status": "sent"}).eq("id", t2["id"]).execute()
     assert run_followups(db, date(2026, 11, 17)) == 1  # day 7 from Touch 1
     t3 = db.table("touches").select("*").eq("lead_id", lid).eq("touch_no", 3).execute().data[0]
-    assert t3["body"].startswith("Dana,\n\nI'll stop writing after this one.") and run_followups(db, date(2026, 12, 30)) == 0  # there is no Touch 4
+    assert t3["body"].startswith("Dana,\n\nI'll stop writing after this one.") and run_followups(db, date(2026, 11, 30)) == 0  # no Touch 4; a date before the first real send, because run_followups scans every sent lead in the real DB
 
 
 @pytest.mark.db

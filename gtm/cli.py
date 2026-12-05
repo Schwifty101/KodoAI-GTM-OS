@@ -215,7 +215,10 @@ def cmd_draft(a: argparse.Namespace) -> None:
 
 def cmd_followups(a: argparse.Namespace) -> None:
     db = get_db()
-    run_replies(db, gmail_service, complete_reply_json)  # a lead who already said stop gets no follow-up draft
+    try:
+        run_replies(db, gmail_service, complete_reply_json)  # a lead who already said stop gets no follow-up draft
+    except Exception as e:  # ponytail: best effort. A Gmail quota 403 here used to kill the job before any draft; send_tick reads replies every 10 min anyway
+        print(f"replies skipped: {e}", file=sys.stderr)
     print(f"drafted {run_followups(db, date.today())} follow-ups stored (nothing sent)")
 
 

@@ -30,6 +30,18 @@ def test_reply_checks_use_reply_model(monkeypatch, command):
     assert seen == [cli.complete_reply_json]
 
 
+def test_followups_still_draft_when_the_reply_read_fails(monkeypatch, capsys):
+    def quota(*a):
+        raise RuntimeError("403 Quota exceeded")
+
+    monkeypatch.setattr(cli, "get_db", lambda: object())
+    monkeypatch.setattr(cli, "run_replies", quota)
+    monkeypatch.setattr(cli, "run_followups", lambda *args: 7)
+    cli.cmd_followups(argparse.Namespace())
+    out = capsys.readouterr()
+    assert "drafted 7" in out.out and "replies skipped" in out.err
+
+
 def test_cmd_send_dry_run_writes_nothing(monkeypatch, capsys):
     class Db:  # any write (update/insert) would be an AttributeError
         def table(self, name):
