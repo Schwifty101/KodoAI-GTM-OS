@@ -88,8 +88,7 @@ def test_gemini_lite_price_defaults_are_floats():
 def test_sending_on_defaults_false_and_is_a_bool():
     from gtm.settings_store import DEFAULTS
 
-    assert DEFAULTS["sending_on"] is False
-    assert setting("sending_on") is False
+    assert DEFAULTS["sending_on"] is False  # the live value is the owner's switch, never asserted here
 
 
 def test_sheet_defaults():

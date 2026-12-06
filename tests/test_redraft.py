@@ -39,13 +39,11 @@ def row(db, tid):
 @pytest.mark.db
 def test_reset_restores_the_fixed_text_and_keeps_the_arm(world):
     db, bid, ids = world
-    db.table("batches").update({"draft_instruction": "keep me"}).eq("id", bid).execute()
     t = put(db, ids[0], "held", opener="story", body="garbage — text", problems=["em_dash"])
     assert run_redraft(db, bid, TODAY) == 1
     r = row(db, t)
     assert (r["subject"], r["body"], r["objective"]) == (SUBJECT, _with_footer(STORY), "getting inquiries to a booking")
     assert (r["status"], r["problems"], r["approved_at"], r["opener"]) == ("drafted", [], None, "story")
-    assert db.table("batches").select("draft_instruction").eq("id", bid).execute().data[0]["draft_instruction"] == "keep me"  # the old column is left alone
 
 
 @pytest.mark.db

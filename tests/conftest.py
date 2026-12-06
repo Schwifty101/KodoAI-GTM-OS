@@ -34,7 +34,7 @@ def _real_mailbox_untouched():
 
     def row():
         try:
-            return get_db().table("mailboxes").select("paused,paused_reason,replies_checked_at").eq("address", "soban@kodoai.xyz").execute().data
+            return get_db().table("mailboxes").select("paused,paused_reason")  # not replies_checked_at: the live worker stamps it every 10 minutes.eq("address", "soban@kodoai.xyz").execute().data
         except Exception:
             return None  # no database in this run: nothing to guard
 
