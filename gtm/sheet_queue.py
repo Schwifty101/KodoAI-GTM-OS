@@ -116,9 +116,9 @@ def run_queue(db, svc, pool, sheet_id: str, size: int, confirm: bool = False) ->
     except ValueError:  # no Queue tab yet: write_queue_tab creates it
         tab = []
     rows: dict[str, list[str]] = {}
-    for r in tab:  # header and junk rows have no lead id; a duplicated id keeps its first row
+    for r in tab:  # header and junk rows (the owner renamed the header to ID) have no lead id in column G; a duplicated id keeps its first row
         c = [*r.cells, *[""] * (7 - len(r.cells))]
-        if c[6].strip() and c[6] != "lead_id":
+        if c[6].strip() and c[6].strip().lower() not in ("lead_id", "id"):
             rows.setdefault(c[6].strip(), c)
     state = {r["lead_id"]: r["queue_state"] for r in _in(db, "sheet_rows", "lead_id,queue_state", "lead_id", list(rows)) if r["queue_state"]}
     ignored = [i for i, c in rows.items() if state.get(i) != "waiting" and c[4].strip()]

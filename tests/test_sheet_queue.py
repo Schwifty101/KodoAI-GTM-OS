@@ -251,6 +251,13 @@ def test_valid_pasted_email_enriches_the_lead_and_removes_the_row(sheet):
     assert pool.calls == [("dana@spa.com", "hunter")]  # the daily bucket, not the import allowance
 
 
+def test_a_renamed_header_row_is_not_read_as_a_lead(sheet):
+    db = FakeDB([L("a")])
+    waiting(db, "a")
+    svc = sheet([["Business Name", "Owner", "Website", "Linkedin", "Email", "Status", "ID"], trow("a", "dana@spa.com")])
+    assert run_queue(db, svc, Pool(), "sid", 0, confirm=True)["enriched"] == 1
+
+
 def test_failed_pasted_email_leaves_no_buyer_and_marks_failed(sheet):
     db = FakeDB([L("a")])
     waiting(db, "a")
