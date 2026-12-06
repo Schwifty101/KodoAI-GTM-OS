@@ -32,9 +32,9 @@ def _real_mailbox_untouched():
     """Guard: a test run must never pause, stamp or otherwise change the real mailbox row."""
     from gtm.db import get_db
 
-    def row():
+    def row():  # not replies_checked_at: the live worker stamps it every 10 minutes
         try:
-            return get_db().table("mailboxes").select("paused,paused_reason")  # not replies_checked_at: the live worker stamps it every 10 minutes.eq("address", "soban@kodoai.xyz").execute().data
+            return get_db().table("mailboxes").select("paused,paused_reason").eq("address", "soban@kodoai.xyz").execute().data
         except Exception:
             return None  # no database in this run: nothing to guard
 
