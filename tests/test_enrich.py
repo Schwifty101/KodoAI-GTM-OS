@@ -242,6 +242,7 @@ def test_retry_named_only_skips_unnamed_no_buyer(cleaned):
     assert seen == []  # all four are now no_buyer: named_only alone retries none
 
 
+@pytest.mark.db
 def test_only_ids_limits_the_run_to_those_leads(cleaned):
     db, bid = cleaned
     ids = {r["place_id"]: r["id"] for r in db.table("leads").select("id,place_id").eq("batch_id", bid).execute().data}
