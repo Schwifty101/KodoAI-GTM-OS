@@ -111,7 +111,7 @@ def parse_message(m: dict) -> dict:
 
 
 def thread_messages(svc, thread_id: str) -> list[dict]:
-    t = svc.users().threads().get(userId="me", id=thread_id, format="full").execute()
+    t = svc.users().threads().get(userId="me", id=thread_id, format="full").execute(num_retries=6)  # Gmail's per-minute quota 403 (rateLimitExceeded) is retried with backoff instead of failing the whole read
     return [parse_message(m) for m in t.get("messages", [])]
 
 
