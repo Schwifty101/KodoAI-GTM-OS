@@ -289,6 +289,14 @@ def test_tab_is_topped_up_to_size_without_duplicates(sheet):
     assert out["added"] == 0
 
 
+def test_a_row_deleted_from_the_tab_is_dropped_not_put_back(sheet):
+    db = FakeDB([L("a"), L("b")])
+    waiting(db, "a", "b")
+    svc = sheet(tab(trow("a")))  # the owner deleted b
+    out = run_queue(db, svc, Pool(), "sid", 0, confirm=True)
+    assert state(db, "b") == "failed" and state(db, "a") == "waiting" and [r[6] for r in svc.written] == ["a"] and out["dropped"] == 1
+
+
 def test_sorted_tab_still_matches_by_lead_id(sheet):
     db = FakeDB([L("a"), L("b")])
     waiting(db, "a", "b")

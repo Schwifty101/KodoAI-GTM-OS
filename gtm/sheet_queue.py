@@ -151,12 +151,13 @@ def run_queue(db, svc, pool, sheet_id: str, size: int, confirm: bool = False) ->
         db.table("sheet_rows").update({"queue_state": "verified" if ok else "failed"}).eq("lead_id", i).execute()
         waiting_ids.remove(i)
         counts["enriched" if ok else "failed"] += 1
-    # the database is the truth for who is waiting: a waiting lead missing from the tab (a failed earlier write) is put back
+    # a waiting lead whose row the owner deleted from a non-empty tab is dropped for good (state `failed`: never re-queued, no migration needed)
     db_waiting = [r["lead_id"] for r in fetch_all(lambda: db.table("sheet_rows").select("lead_id").eq("queue_state", "waiting").order("id")) if r["lead_id"]]
-    out = [rows[i] if i in rows else None for i in db_waiting]
-    missing = [i for i, o in zip(db_waiting, out) if o is None]
-    back = {r["id"]: _row(r) for r in _in(db, "leads", "id,name,owner_name,domain,owner_linkedin", "id", missing)}
-    out = [[*o[:5], "waiting", o[6]] if o else back[i] for i, o in zip(db_waiting, out) if o or i in back]
+    gone = [i for i in db_waiting if i not in rows] if rows else []
+    if gone:
+        db.table("sheet_rows").update({"queue_state": "failed"}).in_("lead_id", gone).execute()
+        counts["dropped"] = len(gone)
+    out = [[*rows[i][:5], "waiting", rows[i][6]] for i in db_waiting if i in rows]
     links = {r["id"]: r["owner_linkedin"] for r in _in(db, "leads", "id,owner_linkedin", "id", [r[6] for r in out]) if r["owner_linkedin"]}
     out = refresh_links(out, links)
     new = select_queue(db, max(0, size - len(out)))
