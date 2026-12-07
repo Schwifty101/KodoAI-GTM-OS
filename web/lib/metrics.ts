@@ -17,6 +17,9 @@ export type AngleRow = { vector: string; lane: "signal-led" | "relevance-led"; l
 export type OpenerRow = { opener: string | null; round: number; leads: number } & Cohort;
 export type HistoryRow = { start: string; scraped: number; owners: number; touch1: number; followups: number; bounces: number; replies: number; booked: number; spend: Spend };
 
+export type TileRow = { scraped_at: string | null; places_found: number | null; new_leads: number | null; saturated: boolean | null; error: string | null };
+export type ScrapeDay = { day: string; tiles: number; found: number; fresh: number; saturated: number; rejected: number; noOwner: number; ready: number; apify: number };
+
 const REPLY_STATUSES = ["replied", "unsubscribed", "booked"];
 const REPLY_OUTCOMES = ["positive", "negative", "other", "opt_out"];
 
@@ -268,4 +271,26 @@ export function undatedCounts(touches: TouchRow[], leads: LeadRow[]): { bounces:
     replies: undated.filter((t) => isReplyOutcome(t.outcome)).length,
     booked: ls.filter((l) => l.status === "booked" && l.booked_at === null).length,
   };
+}
+
+/** One row per UTC day: map tiles the walk finished, places found and how many were new, then what became of the leads created that day; Apify spend. Tiles marked done by hand (error set) are not walk runs. */
+export function scrapingDays(a: { leads: LeadRow[]; costs: CostDay[]; tiles: TileRow[]; from: string; to: string }): ScrapeDay[] {
+  const rows = periodRange(a.from, a.to, "day").map((day): ScrapeDay => ({ day, tiles: 0, found: 0, fresh: 0, saturated: 0, rejected: 0, noOwner: 0, ready: 0, apify: 0 }));
+  const at = (iso: string | null) => (iso ? rows.find((r) => r.day === periodStart(iso, "day")) : undefined);
+  for (const t of a.tiles) {
+    const r = t.error ? undefined : at(t.scraped_at);
+    if (r) { r.tiles++; r.found += t.places_found ?? 0; r.fresh += t.new_leads ?? 0; if (t.saturated) r.saturated++; }
+  }
+  for (const l of real(a.leads)) {
+    const r = at(l.created_at);
+    if (!r) continue;
+    if (l.status === "rejected") r.rejected++;
+    else if (l.status === "no_buyer") r.noOwner++;
+    if (isOwner(l)) r.ready++;
+  }
+  for (const c of a.costs) {
+    const r = c.provider === "apify" ? at(c.day) : undefined;
+    if (r) r.apify += c.usd;
+  }
+  return rows;
 }

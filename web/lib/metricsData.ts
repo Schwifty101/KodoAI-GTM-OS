@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { fetchAll } from "./fetchAll";
-import { dropTestRuns, isTestLead, type CostDay, type LeadRow, type RunRow, type TouchRow } from "./metrics";
+import { dropTestRuns, isTestLead, type CostDay, type LeadRow, type RunRow, type TileRow, type TouchRow } from "./metrics";
 
 const LEAD_SELECT = "id,place_id,batch_id,batch_no,status,vector,signal_led,owner_name,owner_email,email_verified,reject_reason,created_at,booked_at,round";
 
@@ -20,3 +20,6 @@ export async function loadMetricsData(includeTest = false): Promise<{ leads: Lea
   const ids = new Set(real.map((l) => l.id));
   return { leads: real, touches: touches.filter((t) => ids.has(t.lead_id)), costs: dropTestRuns(costs, runs), runs };
 }
+
+/** Finished map tiles with their dates, for the Scraping by day table (read only). */
+export const loadTiles = () => fetchAll<TileRow>((f, t) => supabase.from("coverage").select("scraped_at,places_found,new_leads,saturated,error").eq("status", "done").order("seq").range(f, t));

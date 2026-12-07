@@ -16,11 +16,11 @@ import { batchBase, fillLabel, loadBatchNos, type BatchNoRow } from "@/lib/batch
 import { COLS, DASH_LEAD_SELECT, batchLabel, costRows, dashboardRows, pct, type DashLead, type Funnel } from "@/lib/dashboard";
 import type { BatchMetrics } from "@/lib/types";
 import {
-  addSpend, allocateSpend, batchRows, byAngle, byOpener, hint0017, historyRows, isTestLead, isTestRun, perUnit, previousRange, pricedUsd, spendFrom, undatedCounts, whereLeadsDie,
-  type CostDay, type Grain, type HistoryRow, type LeadRow, type Prices, type Spend, type TouchRow,
+  addSpend, allocateSpend, batchRows, byAngle, byOpener, hint0017, historyRows, isTestLead, isTestRun, perUnit, previousRange, pricedUsd, scrapingDays, spendFrom, undatedCounts, whereLeadsDie,
+  type CostDay, type Grain, type HistoryRow, type LeadRow, type Prices, type Spend, type TileRow, type TouchRow,
 } from "@/lib/metrics";
 import { batchFunnelChart, chartMoney, costBars, dieRows, historyChart, metricsHeader, providerBars, providerLabel, unpricedText } from "@/lib/metricsCharts";
-import { loadMetricsData } from "@/lib/metricsData";
+import { loadMetricsData, loadTiles } from "@/lib/metricsData";
 import { openerLabel } from "@/lib/openers";
 import { loadHistoryData } from "@/lib/historyData";
 import { earlierBatches, longDate, type LedgerRow } from "@/lib/historyRows";
@@ -128,6 +128,13 @@ export default function Metrics() {
     if (!ready) return;
     loadHistoryData().then(setLedger).catch((e) => setHErr((e as Error).message)).finally(() => setHLoaded(true));
   }, [ready]);
+
+  const [tiles, setTiles] = useState<TileRow[]>([]);
+  useEffect(() => {
+    if (!ready) return;
+    loadTiles().then(setTiles).catch(() => setTiles([]));
+  }, [ready]);
+  const scrapeDays = useMemo(() => scrapingDays({ leads: data.leads, costs: data.costs, tiles, from: defaultFrom("day", today()), to: today() }).reverse(), [data, tiles]);
 
   const earlier = useMemo(() => earlierBatches(ledger), [ledger]);
   const d = useMemo(() => dashboardRows(leads.filter((l) => !isTestLead(l.place_id ?? ""))), [leads]);
@@ -520,6 +527,26 @@ export default function Metrics() {
             </p>
           </>
         )}
+
+        <h3>Scraping by day</h3>
+        <table className="table table-cards">
+          <thead>
+            <tr>
+              <th>Day</th><th title="map areas the daily walk finished">Areas done</th><th>Places found</th><th title="places not seen before">New</th>
+              <th title="areas that hit the search limit, so more places may be hidden">Full areas</th><th>Rejected</th><th>No owner email</th><th>Email ready</th><th>Apify</th>
+            </tr>
+          </thead>
+          <tbody>
+            {scrapeDays.map((r) => (
+              <tr key={r.day}>
+                <td data-label="Day">{r.day}</td><td data-label="Areas done">{r.tiles}</td><td data-label="Places found">{r.found}</td><td data-label="New">{r.fresh}</td>
+                <td data-label="Full areas">{r.saturated}</td><td data-label="Rejected">{r.rejected}</td><td data-label="No owner email">{r.noOwner}</td>
+                <td data-label="Email ready">{r.ready}</td><td data-label="Apify">{chartMoney(r.apify)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="muted">By UTC day. Areas, places and new are from the walk. Rejected, no owner email and email ready are the leads created that day, as they stand now, so later enrichment moves them.</p>
 
         <h3>Scrape runs</h3>
         <p className="muted">One row per scrape run with at least one place scraped. The small percentage is the share of the previous column. Hunter is shown in credits until a plan is priced.</p>

@@ -2,7 +2,7 @@
 // Run: cd web && npx tsx scripts/metrics_unit.mts (also under TZ=Asia/Karachi and TZ=America/Los_Angeles)
 import {
   addSpend, allocateSpend, batchRows, byAngle, byOpener, cohort, dropTestRuns, historyRows, isOwner, isPositive, isReplied, isTestLead, isTestRun,
-  hint0017, perUnit, periodRange, periodStart, previousRange, pricedUsd, rate, spendFrom, undatedCounts, whereLeadsDie,
+  hint0017, perUnit, scrapingDays, periodRange, periodStart, previousRange, pricedUsd, rate, spendFrom, undatedCounts, whereLeadsDie,
   type CostDay, type LeadRow, type Spend, type TouchRow,
 } from "../lib/metrics";
 
@@ -232,5 +232,16 @@ check("hint0017: a missing 0017 column or view is explained, other errors pass t
   && hint0017('relation "public.cost_daily" does not exist').startsWith("Migration 0017")
   && hint0017("JWT expired") === "JWT expired");
 
+{
+  const lead = (id: string, status: string, created_at: string, own = false): LeadRow => ({ id, place_id: id, batch_id: null, batch_no: null, status, vector: null, signal_led: false, owner_name: own ? "A B" : null, owner_email: own ? "a@b.com" : null, email_verified: own ? true : null, reject_reason: null, created_at, booked_at: null, round: 1 });
+  const d = scrapingDays({
+    leads: [lead("a", "rejected", "2026-12-06T10:00:00Z"), lead("b", "no_buyer", "2026-12-06T11:00:00Z"), lead("c", "enriched", "2026-12-06T12:00:00Z", true), lead("TEST_x", "rejected", "2026-12-06T12:00:00Z")],
+    costs: [{ day: "2026-12-06", provider: "apify", run_id: null, units: 1, usd: 0.5 }, { day: "2026-12-06", provider: "gemini", run_id: null, units: 1, usd: 9 }],
+    tiles: [{ scraped_at: "2026-12-06T13:00:00Z", places_found: 80, new_leads: 54, saturated: true, error: null }, { scraped_at: "2026-12-06T13:00:00Z", places_found: 9, new_leads: 9, saturated: false, error: "marked done by hand" }],
+    from: "2026-12-05", to: "2026-12-06",
+  });
+  const r = d[1];
+  check("scrapingDays: tiles, new, rejected, no owner, ready and Apify only; hand-marked tiles and test leads skipped", d.length === 2 && r.tiles === 1 && r.found === 80 && r.fresh === 54 && r.saturated === 1 && r.rejected === 1 && r.noOwner === 1 && r.ready === 1 && r.apify === 0.5 && d[0].tiles === 0);
+}
 if (failed) { console.log(`metrics_unit: ${failed} FAILED`); process.exit(1); }
 console.log("metrics_unit: all checks passed");
