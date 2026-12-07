@@ -1,6 +1,7 @@
 """`gtm worker`: runs queued jobs one at a time by calling the same CLI passes."""
 import contextlib
 import functools
+import traceback
 import io
 import signal
 import threading
@@ -63,7 +64,7 @@ def run_one(db, run_pass=_run_pass, include_test: bool = False) -> str | None:
     except SystemExit as e:
         finish(db, job["id"], "failed", error=f"exited: {e.code}")
     except Exception as e:
-        finish(db, job["id"], "failed", error=f"{type(e).__name__}: {e}")
+        finish(db, job["id"], "failed", error=f"{type(e).__name__}: {e}\n{traceback.format_exc()[-1500:]}")  # the where, not just the what
     return job["id"]
 
 
