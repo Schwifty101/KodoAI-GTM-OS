@@ -31,6 +31,12 @@ def test_jsonld_person_with_job_title():
     assert names(html) == [("Dana", "Whitfield", "Founder")]
 
 
+def test_jsonld_job_title_may_be_a_list_or_not_text():
+    ld = lambda t: '<script type="application/ld+json">{"@type":"Person","name":"Dana Whitfield","jobTitle":%s}</script>' % t
+    assert names(ld('["Founder","Medical Director"]')) == [("Dana", "Whitfield", "Founder")]  # a list crashed the pass; each title is judged alone
+    assert names(ld('{"@type":"DefinedTerm"}')) == [] and names(ld("5")) == []  # no crash on a non-text title
+
+
 def test_non_names_are_not_returned():
     assert names("<h2>Meet Founder</h2><p>Owner</p><p>Our Team</p><p>CEO</p>") == []
 

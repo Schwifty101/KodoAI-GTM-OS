@@ -47,7 +47,10 @@ def _jsonld(html: str):
                 stack += o
             elif isinstance(o, dict):
                 if "Person" in str(o.get("@type")) and o.get("name") and o.get("jobTitle"):
-                    yield o["name"], o["jobTitle"]
+                    name, titles = o["name"], o["jobTitle"]
+                    for t in titles if isinstance(titles, list) else [titles]:  # schema.org allows a list of titles (or a non-text value): that crashed the enrich pass
+                        if isinstance(name, str) and isinstance(t, str):
+                            yield name, t
                 stack += list(o.values())
 
 
