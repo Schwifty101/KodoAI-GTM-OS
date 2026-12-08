@@ -18,7 +18,7 @@ Every email ends with exactly one question. Touch 3 is a plain goodbye with one 
 
 ## Touch 1 openers (2026-11-30)
 
-Touch 1 is one of two fixed texts. Each lead gets one of them when its Touch 1 is drafted, split near 50/50 inside each batch. Do not rewrite, reflow or add to the text. Neither opener states a fact about the lead's business: the dated signal and the observed handoff stay in the research record as private call prep and are not stated in Touch 1. `{First}` is the lead's first name. The footer (opt-out line, postal address) is added by the system when set. Design and reasons: `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`.
+Touch 1 is one of two fixed texts (story and outcome; builder was retired on 2026-12-08, see below). Each lead gets one of them when its Touch 1 is drafted, split near 50/50 inside each batch. Do not rewrite, reflow or add to the text. Neither opener states a fact about the lead's business: the dated signal and the observed handoff stay in the research record as private call prep and are not stated in Touch 1. `{First}` is the lead's first name. The footer (opt-out line, postal address) is added by the system when set. Design and reasons: `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`.
 
 ### Confirmed facts (the only things an email may say about Soban)
 
@@ -28,7 +28,8 @@ Touch 1 is one of two fixed texts. Each lead gets one of them when its Touch 1 i
 - KodoAI builds custom AI systems and software (AI call agents, an operating system, ad automations, agentic pipelines). It is not med-spa specific. There is no med-spa client and no result.
 - He built an inquiry and intake system (an “operating system”) for a firm. It is delivered and in use: one system runs inquiries and intake for a firm and is in use there. He does not want the firm named or called a law firm in med-spa emails; say “a firm” or “service businesses”. Say “in use”, not “daily”.
 - As a customer he inquired about a treatment at a clinic, got a call back a month or two later (so “more than a month later” is true) and had lost interest by then. He also booked a car-detailing service, was called the next day, agreed a Sunday slot and the provider did not show up. Only the first story is used in Touch 1.
-- Not allowed: any named client or company, any “we've worked with” or “we work with”, any med-spa experience, any founding-partner hook, any result, number or promise.
+- KodoAI builds custom AI systems that reply to new inquiries fast, including after hours, so more of them turn into booked appointments (owner confirmed 2026-12-08). No number, percentage or guarantee goes with it.
+- Not allowed: any named client or company, any “we've worked with” or “we work with”, any med-spa experience, any founding-partner hook, any number, percentage or guarantee of a result.
 - ChatGPT's competitor list and its market claims are unverified and are not used.
 
 ### Opener A, “story”
@@ -45,7 +46,21 @@ Is getting inquiries to a booking something you're working on right now?
 Soban | Founder, KodoAI
 ```
 
-### Opener B, “builder”
+### Opener B, “outcome” (2026-12-08, replaces “builder” for new leads)
+
+```
+{First},
+
+I'm Soban, founder of KodoAI. I build custom AI systems that reply to new inquiries fast, including after hours, so more of them turn into booked appointments.
+
+I build around the handoff between an inquiry landing and someone booking.
+
+Is that something you're working on right now?
+
+Soban | Founder, KodoAI
+```
+
+### Retired opener, “builder” (2026-11-30 to 2026-12-08; touches already tagged builder keep it)
 
 ```
 {First},

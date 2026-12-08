@@ -28,7 +28,8 @@ assert.equal(editedOpener("mystery", 1, "a", "b"), "mystery", "unknown tag");
 
 // labels
 assert.equal(openerLabel("story"), "Story");
-assert.equal(openerLabel("builder"), "Builder");
+assert.equal(openerLabel("builder"), "Builder (retired 2026-12-08)");
+assert.equal(openerLabel("outcome"), "Outcome");
 assert.equal(openerLabel("story_edited"), "Story, edited by owner");
 assert.equal(openerLabel("builder_edited"), "Builder, edited by owner");
 assert.equal(openerLabel(null), "Before this test (old template)");

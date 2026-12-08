@@ -195,7 +195,7 @@ export function byAngle(leads: LeadRow[], touches: TouchRow[], batchNo?: number)
     .map(({ vector, lane, ls }) => ({ vector, lane, leads: ls.length, ...cohort(ls, touches) }));
 }
 
-const OPENER_ORDER: (string | null)[] = ["story", "builder", "story_edited", "builder_edited", null];
+const OPENER_ORDER: (string | null)[] = ["story", "outcome", "builder", "story_edited", "outcome_edited", "builder_edited", null];
 
 /** Cohort per (opener of the lead's sent Touch 1, lead round); leads with no sent Touch 1 are absent. Round ascending, then story, builder, story_edited, builder_edited, null (old template), unknown tags last. A batch number keeps only that batch's leads. */
 export function byOpener(leads: LeadRow[], touches: TouchRow[], batchNo?: number): OpenerRow[] {

@@ -6,7 +6,7 @@ from gtm.db import get_db
 from gtm.draft import OPENERS, _with_footer, opener_for, render_touch1
 from gtm.redraft import run_redraft
 from gtm.scrape import new_batch, place_to_lead
-from test_draft import BUILDER, STORY
+from test_draft import BUILDER, OUTCOME, STORY
 
 SUBJECT = "Glow Med Spa / inquiry follow-up"
 TODAY = date(2026, 11, 14)
@@ -72,7 +72,7 @@ def test_reset_assigns_an_arm_when_the_tag_is_null(world):
     assert run_redraft(db, bid, TODAY) == 1
     r = row(db, t)
     arm = opener_for(ids[0])
-    assert r["opener"] == arm and r["body"] == _with_footer({"story": STORY, "builder": BUILDER}[arm])
+    assert r["opener"] == arm and r["body"] == _with_footer({"story": STORY, "outcome": OUTCOME}[arm])
 
 
 @pytest.mark.db

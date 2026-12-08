@@ -20,6 +20,15 @@ I build custom AI systems that answer new inquiries fast, including after hours.
 Is getting inquiries to a booking something you're working on right now?
 
 Soban | Founder, KodoAI"""
+OUTCOME = """Dana,
+
+I'm Soban, founder of KodoAI. I build custom AI systems that reply to new inquiries fast, including after hours, so more of them turn into booked appointments.
+
+I build around the handoff between an inquiry landing and someone booking.
+
+Is that something you're working on right now?
+
+Soban | Founder, KodoAI"""
 BUILDER = """Dana,
 
 I'm Soban, founder of KodoAI. I build custom AI systems. One runs inquiries and intake for a firm and is in use there.
@@ -143,7 +152,7 @@ RULES = Path(__file__).parent.parent / "MedSpa" / "KodoAI-Cold-Outreach-Writing-
 
 
 def test_render_touch1_matches_the_fixed_texts():
-    for arm, fixture in (("story", STORY), ("builder", BUILDER)):
+    for arm, fixture in (("story", STORY), ("outcome", OUTCOME), ("builder", BUILDER)):
         assert render_touch1(arm, "Dana", "Glow Med Spa", "conversion_recovery") == {
             "subject": "Glow Med Spa / inquiry follow-up", "body": fixture, "objective": "getting inquiries to a booking"}  # the footer is added later
         assert check_draft(fixture, 1) == [] and check_subject("Glow Med Spa / inquiry follow-up", 1) == []
@@ -177,7 +186,7 @@ def test_opener_for_is_stable_and_balanced():
 
 def test_openers_match_the_rules_file():
     rules = RULES.read_text()
-    assert set(OPENERS) == set(ARMS) and all("{First}," in t and t in rules for t in OPENERS.values())
+    assert set(ARMS) <= set(OPENERS) and all("{First}," in t and t in rules for t in OPENERS.values())
 
 
 SIGNAL = {"current_signal": None, "relevant_handoff": {"text": "Booking runs through phone and DMs", "url": "u", "quote": "q"}}
@@ -243,7 +252,7 @@ def test_run_draft_stores_fixed_text_with_opener_tag(world):
     assert t["opener"] in ARMS and t["opener"] == opener_for(a["id"])
     assert (t["touch_no"], t["status"], t["subject"], t["objective"], t["scheduled_for"], t["problems"]) == (
         1, "drafted", "Glow Med Spa / inquiry follow-up", "getting inquiries to a booking", "2026-11-10", [])
-    assert t["body"] == {"story": STORY, "builder": BUILDER}[t["opener"]]  # owner_name "Dana W" gives "Dana,"
+    assert t["body"] == {"story": STORY, "outcome": OUTCOME}[t["opener"]]  # owner_name "Dana W" gives "Dana,"
     assert t["gmail_draft_id"] is None and t["gmail_thread_id"] is None
     assert db.table("touches").select("id").eq("lead_id", c["id"]).execute().data == []
 
@@ -309,7 +318,7 @@ def test_run_draft_appends_the_footer_when_set(world, monkeypatch):
     assert run_draft(db, bid, date(2026, 11, 10), only_mailboxes=MAILBOXES(mbs)) == 2
     t = touch_of(db, 0)
     assert t["status"] == "drafted" and t["problems"] == []  # the checks run on the text without the footer
-    assert t["body"] == {"story": STORY, "builder": BUILDER}[t["opener"]] + "\n\nReply stop to opt out.\n1 Main St"
+    assert t["body"] == {"story": STORY, "outcome": OUTCOME}[t["opener"]] + "\n\nReply stop to opt out.\n1 Main St"
 
 
 @pytest.mark.db

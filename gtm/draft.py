@@ -35,6 +35,15 @@ I build custom AI systems that answer new inquiries fast, including after hours.
 Is getting inquiries to a booking something you're working on right now?
 
 Soban | Founder, KodoAI""",
+    "outcome": """{First},
+
+I'm Soban, founder of KodoAI. I build custom AI systems that reply to new inquiries fast, including after hours, so more of them turn into booked appointments.
+
+I build around the handoff between an inquiry landing and someone booking.
+
+Is that something you're working on right now?
+
+Soban | Founder, KodoAI""",
     "builder": """{First},
 
 I'm Soban, founder of KodoAI. I build custom AI systems. One runs inquiries and intake for a firm and is in use there.
@@ -45,7 +54,7 @@ Is that something you're working on right now?
 
 Soban | Founder, KodoAI""",
 }
-ARMS = tuple(OPENERS)  # ("story", "builder"); the order maps the hash parity
+ARMS = ("story", "outcome")  # new leads only; the order maps the hash parity. "builder" (2026-11-30 to 2026-12-08) is retired but stays in OPENERS for touches already tagged with it
 TOUCH1_VECTORS = {"conversion_recovery": ("getting inquiries to a booking", "inquiry follow-up")}  # vector -> (objective, subject topic); other vectors have no text yet
 
 
