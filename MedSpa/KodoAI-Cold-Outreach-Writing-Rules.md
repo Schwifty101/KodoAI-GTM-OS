@@ -28,7 +28,7 @@ Touch 1 is one of two fixed texts (story and outcome; builder was retired on 202
 - KodoAI builds custom AI systems and software (AI call agents, an operating system, ad automations, agentic pipelines). It is not med-spa specific. There is no med-spa client and no result.
 - He built an inquiry and intake system (an “operating system”) for a firm. It is delivered and in use: one system runs inquiries and intake for a firm and is in use there. He does not want the firm named or called a law firm in med-spa emails; say “a firm” or “service businesses”. Say “in use”, not “daily”.
 - As a customer he inquired about a treatment at a clinic, got a call back a month or two later (so “more than a month later” is true) and had lost interest by then. He also booked a car-detailing service, was called the next day, agreed a Sunday slot and the provider did not show up. Only the first story is used in Touch 1.
-- KodoAI builds custom AI systems that reply to new inquiries fast, including after hours, so more of them turn into booked appointments (owner confirmed 2026-12-08). No number, percentage or guarantee goes with it.
+- KodoAI builds custom AI systems that reply to new inquiries fast, including after hours, so more of them turn into booked appointments (owner confirmed 2026-12-08; written as two sentences to meet the 5-sentence minimum). No number, percentage or guarantee goes with it.
 - Not allowed: any named client or company, any “we've worked with” or “we work with”, any med-spa experience, any founding-partner hook, any number, percentage or guarantee of a result.
 - ChatGPT's competitor list and its market claims are unverified and are not used.
 
@@ -51,7 +51,7 @@ Soban | Founder, KodoAI
 ```
 {First},
 
-I'm Soban, founder of KodoAI. I build custom AI systems that reply to new inquiries fast, including after hours, so more of them turn into booked appointments.
+I'm Soban, founder of KodoAI. I build custom AI systems. They reply to new inquiries fast, including after hours, so more of them turn into booked appointments.
 
 I build around the handoff between an inquiry landing and someone booking.
 

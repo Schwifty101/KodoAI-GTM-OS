@@ -159,7 +159,7 @@ def test_a_touch_that_goes_to_sending_meanwhile_is_not_cancelled_and_its_lead_is
 def test_a_text_that_fails_the_checks_is_held(world, monkeypatch):
     db, ids = world
     monkeypatch.setitem(OPENERS, "story", OPENERS["story"].replace("I'm Soban", "I'm Soban —"))
-    monkeypatch.setitem(OPENERS, "builder", OPENERS["builder"].replace("I'm Soban", "I'm Soban —"))
+    monkeypatch.setitem(OPENERS, "outcome", OPENERS["outcome"].replace("I'm Soban", "I'm Soban —"))
     t = put(db, ids[0], "approved")
     assert run(db, ids[:1])["replaced"] == 1
     r = row(db, t)

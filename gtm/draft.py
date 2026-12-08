@@ -37,7 +37,7 @@ Is getting inquiries to a booking something you're working on right now?
 Soban | Founder, KodoAI""",
     "outcome": """{First},
 
-I'm Soban, founder of KodoAI. I build custom AI systems that reply to new inquiries fast, including after hours, so more of them turn into booked appointments.
+I'm Soban, founder of KodoAI. I build custom AI systems. They reply to new inquiries fast, including after hours, so more of them turn into booked appointments.
 
 I build around the handoff between an inquiry landing and someone booking.
 
