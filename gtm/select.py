@@ -73,9 +73,9 @@ def _released_blocklists(db, today: date) -> tuple[set[str], set[str]]:
     suppressed = {k for r in sup_rows for k in row_keys(r["email"], r["domain"])} - released_keys(sup_rows, hist, today, days, max_rounds, early=frozenset(setting("recontact_early_release", db)))
     statuses = ["sent", *sorted(OPEN_TOUCH_STATUSES)]
     touches: dict[str, list[dict]] = {}
-    for t in fetch_all(lambda: db.table("touches").select("lead_id,status,sent_at").in_("status", statuses).order("id")):
+    for t in fetch_all(lambda: db.table("touches").select("lead_id,status,sent_at,outcome").in_("status", statuses).order("id")):
         touches.setdefault(t["lead_id"], []).append(t)
-    sent = [lid for lid, ts in touches.items() if any(t["status"] == "sent" for t in ts)]
+    sent = [lid for lid, ts in touches.items() if any(t["status"] == "sent" and t["outcome"] != "bounce" for t in ts)]  # a bounce never reached anyone
     contacted: set[str] = set()
     for i in range(0, len(sent), 100):
         for r in db.table("leads").select("id,owner_email,domain,status,place_id,round").in_("id", sent[i : i + 100]).execute().data:
@@ -90,7 +90,7 @@ def _blocklists(db, today: date | None = None) -> tuple[set[str], set[str]]:
     sup = set()
     for r in fetch_all(lambda: db.table("suppression").select("email,domain").order("id")):
         sup |= {v.lower() for v in (r["email"], r["domain"]) if v}
-    sent = [t["lead_id"] for t in fetch_all(lambda: db.table("touches").select("lead_id").eq("status", "sent").order("id"))]
+    sent = [t["lead_id"] for t in fetch_all(lambda: db.table("touches").select("lead_id,outcome").eq("status", "sent").order("id")) if t["outcome"] != "bounce"]  # a bounce never reached anyone, so the company is not contacted
     contacted = set()
     for i in range(0, len(sent), 100):
         for r in db.table("leads").select("owner_email,domain").in_("id", sent[i : i + 100]).execute().data:

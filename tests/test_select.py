@@ -99,6 +99,14 @@ def test_run_select_marks_selected_suppressed_and_leaves_others_with_a_reason(si
 
 
 @pytest.mark.db
+def test_a_bounced_send_does_not_count_as_contacting_the_company(signalled):
+    db, bid = signalled
+    other = db.table("leads").select("id").eq("place_id", "TEST_2").execute().data[0]["id"]
+    db.table("touches").insert({"lead_id": other, "touch_no": 1, "status": "sent", "outcome": "bounce"}).execute()
+    assert "glow2.com" not in _blocklists(db)[1]  # the email never arrived: a fresh Touch 1 to another address is allowed
+
+
+@pytest.mark.db
 def test_reason_falls_back_to_the_observed_evidence_when_the_model_fails(signalled):
     db, bid = signalled
 
