@@ -3,7 +3,7 @@
 export type Grain = "day" | "week" | "month" | "quarter";
 export type LeadRow = {
   id: string; place_id: string; batch_id: string | null; batch_no: number | null; status: string; vector: string | null; signal_led: boolean;
-  owner_name: string | null; owner_email: string | null; email_verified: boolean | null; reject_reason: string | null; created_at: string; booked_at: string | null; round: number | null;
+  owner_name: string | null; owner_email: string | null; email_verified: boolean | null; reject_reason: string | null; created_at: string; booked_at: string | null; round: number | null; email_source?: string | null;
 };
 export type TouchRow = { lead_id: string; touch_no: number; status: string; sent_at: string | null; outcome: string | null; outcome_at: string | null; opener: string | null };
 export type CostDay = { day: string; provider: string; run_id: string | null; units: number; usd: number };
@@ -213,6 +213,18 @@ export function byOpener(leads: LeadRow[], touches: TouchRow[], batchNo?: number
   return [...groups.values()]
     .sort((a, b) => a.round - b.round || rank(a.opener) - rank(b.opener) || (a.opener! < b.opener! ? -1 : a.opener! > b.opener! ? 1 : 0))
     .map(({ opener, round, ls }) => ({ opener, round, leads: ls.length, ...cohort(ls, touches) }));
+}
+
+/** Touch 1 sends and bounces per email source (how the address was found), most sent first; unknown source last. */
+export function bouncesBySource(leads: LeadRow[], touches: TouchRow[]): { source: string; sent: number; bounced: number }[] {
+  const groups = new Map<string, LeadRow[]>();
+  for (const l of real(leads)) {
+    const k = l.email_source?.trim() || "(unknown)";
+    groups.set(k, [...(groups.get(k) ?? []), l]);
+  }
+  return [...groups].map(([source, ls]) => ({ source, ...cohort(ls, touches) })).filter((g) => g.sent > 0)
+    .map(({ source, sent, bounced }) => ({ source, sent, bounced }))
+    .sort((a, b) => b.sent - a.sent || (a.source < b.source ? -1 : 1));
 }
 
 /** Rejected by reason and no_buyer split by whether an owner was named; descending by n, then reason. */

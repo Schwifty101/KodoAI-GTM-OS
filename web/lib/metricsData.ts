@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 import { fetchAll } from "./fetchAll";
 import { dropTestRuns, isTestLead, type CostDay, type LeadRow, type RunRow, type TileRow, type TouchRow } from "./metrics";
 
-const LEAD_SELECT = "id,place_id,batch_id,batch_no,status,vector,signal_led,owner_name,owner_email,email_verified,reject_reason,created_at,booked_at,round";
+const LEAD_SELECT = "id,place_id,batch_id,batch_no,status,vector,signal_led,owner_name,owner_email,email_verified,reject_reason,created_at,booked_at,round,email_source";
 
 /** Everything the Metrics page computes from (read only). Sent touches only. Test leads, their touches and test runs' cost rows are dropped unless includeTest. */
 export async function loadMetricsData(includeTest = false): Promise<{ leads: LeadRow[]; touches: TouchRow[]; costs: CostDay[]; runs: RunRow[] }> {
