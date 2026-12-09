@@ -87,13 +87,16 @@ def test_ramp_restarts_after_ramp_from(world):
 
 @pytest.mark.parametrize("sent,bounced,complaints,expected", [
     (100, 2, 0, False),   # 2%
-    (100, 4, 0, True),    # 4% is over 3%
+    (100, 4, 0, True),    # 4% is over 3%, 4 bounces
     (10, 5, 0, False),    # too few sends to judge a rate
     (10, 0, 1, True),     # any complaint pauses, however few sends
     (0, 0, 0, False),
+    (52, 2, 0, False),    # 3.8% but only 2 bounces: not enough to pause (2026-12-09)
+    (52, 3, 0, True),     # 3 bounces over 3% and 50 sends
+    (40, 4, 0, False),    # 10% but under 50 sends
 ])
 def test_should_pause(sent, bounced, complaints, expected):
-    assert should_pause(sent, bounced, complaints, rate=0.03, min_sends=20) is expected
+    assert should_pause(sent, bounced, complaints, rate=0.03, min_sends=50, min_bounces=3) is expected
 
 
 @pytest.mark.parametrize("utc,tz,ok", [

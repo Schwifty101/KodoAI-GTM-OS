@@ -29,6 +29,7 @@ class Settings:
     serper_keys: list[str] = field(default_factory=list)  # SERP_API_KEY, SERP_API_KEY_2 .. _9, tried in order (gtm/search.py serper_post)
     harvest_api_key: str = ""
     prospeo_api_key: str = ""
+    neverbounce_api_key: str = ""  # env NEVERBOUNCE_API_KEY (gtm/neverbounce.py)
     icypeas_api_key: str = ""  # optional; scripts/email_pilot.py only
     anymail_api_key: str = ""  # optional; scripts/email_pilot.py only
     google_maps_api_key: str = ""  # env GOOGLE_MAPS_API_KEY (scripts/verify_tiles.py only)
@@ -38,7 +39,8 @@ class Settings:
     ramp_start: int = 20
     ramp_step: int = 3
     pause_bounce_rate: float = 0.03
-    pause_min_sends: int = 20
+    pause_min_sends: int = 50
+    pause_min_bounces: int = 3  # a rate alone never pauses: one or two bounces in a small week are noise
     # 0 = not set. Task 11 reads MedSpa/ for the real value and refuses to run on 0.
     signal_max_age_days: int = 0
     # Footer values: empty by default, appended only if set. Never invented.
@@ -67,6 +69,7 @@ class Settings:
             serper_keys=_keys(env, "SERP_API_KEY"),
             harvest_api_key=s("HARVEST_API_KEY"),
             prospeo_api_key=s("PROSPEO_API_KEY"),
+            neverbounce_api_key=s("NEVERBOUNCE_API_KEY"),
             icypeas_api_key=s("ICYPEAS_API_KEY"),
             anymail_api_key=s("ANYMAIL_API_KEY"),
             google_maps_api_key=s("GOOGLE_MAPS_API_KEY"),
@@ -76,6 +79,7 @@ class Settings:
             ramp_step=n("RAMP_STEP", d.ramp_step),
             pause_bounce_rate=n("PAUSE_BOUNCE_RATE", d.pause_bounce_rate),
             pause_min_sends=n("PAUSE_MIN_SENDS", d.pause_min_sends),
+            pause_min_bounces=n("PAUSE_MIN_BOUNCES", d.pause_min_bounces),
             signal_max_age_days=n("SIGNAL_MAX_AGE_DAYS", d.signal_max_age_days),
             postal_address=s("POSTAL_ADDRESS"),
             ad_disclosure=s("AD_DISCLOSURE"),
