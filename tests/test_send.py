@@ -442,7 +442,7 @@ def test_touch_2_without_a_message_id_still_sends_with_only_the_thread_id(world,
     class NoId(Gmail):
         def get(self, **kw):
             if self.kind == "threads":
-                return type("E", (), {"execute": lambda s: {"messages": messages}})()
+                return type("E", (), {"execute": lambda s, **k: {"messages": messages}})()
             return super().get(**kw)
 
     gm = NoId()
@@ -729,7 +729,7 @@ class Gmail:
     def get(self, **kw):
         if self.kind == "drafts":
             return type("E", (), {"execute": lambda s: {"id": kw["id"], "message": {"threadId": f"dthread-{kw['id']}"}}})()
-        return type("E", (), {"execute": lambda s: {"messages": [{"payload": {"headers": [{"name": "Message-ID", "value": "<first@x>"}]}}]}})()
+        return type("E", (), {"execute": lambda s, **k: {"messages": [{"payload": {"headers": [{"name": "Message-ID", "value": "<first@x>"}]}}]}})()
 
 
 @pytest.fixture

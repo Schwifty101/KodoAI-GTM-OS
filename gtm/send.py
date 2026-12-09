@@ -119,7 +119,7 @@ def schedule_approved(db, mailbox: dict, now: datetime, settings: Settings, rng:
     suppressed, contacted = _blocklists(db)
     last = max([now] + [datetime.fromisoformat(t["send_at"]) for t in _touches(db, mb, "scheduled") if t["send_at"]])
     n = 0
-    for t in sorted(_touches(db, mb, "approved"), key=lambda t: (-t["touch_no"], _email_risk(t), window_end(now, t["leads"].get("tz")), t["approved_at"] or "")):  # earliest-closing window first: one cursor serves mixed zones
+    for t in sorted(_touches(db, mb, "approved"), key=lambda t: (-t["touch_no"], window_end(now, t["leads"].get("tz")), _email_risk(t), t["approved_at"] or "")):  # earliest-closing window first (one cursor serves mixed zones, so risk may only reorder inside a zone), then lower-risk mail hosts first
         if room <= 0:
             break
         lead = t["leads"]
