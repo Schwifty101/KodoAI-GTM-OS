@@ -11,6 +11,7 @@ import httpx
 from gtm import budget
 from gtm.config import get_settings
 from gtm.costs import log_cost
+from gtm.mailhost import mail_host
 
 URL = "https://api.neverbounce.com/v4.2/single/check"
 RESULTS = {"valid", "invalid", "disposable", "catchall", "unknown"}
@@ -47,9 +48,15 @@ def nb_check(email: str, http=_http, key: str | None = None) -> dict:
     return {"result": body["result"], "flags": list(body.get("flags") or []), "checked_at": datetime.now(timezone.utc).isoformat()}
 
 
+def nb_passes(result: str, email: str) -> bool:
+    """The one rule (owner, 2026-12-09, from a sample of 89 emails): `valid` passes; `catchall` passes unless the mail host is a filter
+    (Proofpoint and the like accept everything); `unknown`, `invalid` and `disposable` do not. A catch-all server accepts mail, so it does not bounce on the spot."""
+    return result == "valid" or (result == "catchall" and mail_host(email.rsplit("@", 1)[-1]) != "gateway")
+
+
 def neverbounce_passes(email: str) -> bool:
-    """For the send re-check list: True only for `valid`. Fails closed on any error; a spent daily cap raises BudgetExceeded, like Hunter's."""
+    """For the send re-check list. Fails closed on any error; a spent daily cap raises BudgetExceeded, like Hunter's."""
     try:
-        return nb_check(email)["result"] == "valid"
+        return nb_passes(nb_check(email)["result"], email)
     except NeverBounceError:
         return False

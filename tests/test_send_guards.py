@@ -121,5 +121,5 @@ def test_the_recheck_list_is_hunter_then_neverbounce(monkeypatch):
         def __init__(self, keys): pass
         def verify_email(self, email): return {"verification_status": "valid", "score": 90}
     monkeypatch.setattr(send, "HunterPool", Pool)
-    monkeypatch.setattr(send, "nb_check", lambda email: {"result": "catchall"})
+    monkeypatch.setattr(send, "nb_check", lambda email: {"result": "unknown"})
     assert [c("a@b.c") for c in send.recheck_checkers(SETTINGS)] == [True, False]  # all() of these fails: the touch is held

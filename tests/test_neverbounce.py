@@ -57,9 +57,11 @@ def test_the_daily_cap_stops_the_call(monkeypatch):
         nb_check("dana@glow.com", http=lambda e, k: pytest.fail("capped"), key="k")
 
 
-@pytest.mark.parametrize("result,passes", [("valid", True), ("invalid", False), ("disposable", False), ("catchall", False), ("unknown", False)])
-def test_only_valid_passes_the_recheck(monkeypatch, result, passes):
+@pytest.mark.parametrize("result,host,passes", [("valid", "google", True), ("valid", "gateway", True), ("catchall", "google", True), ("catchall", "microsoft", True),
+                                                ("catchall", "gateway", False), ("invalid", "google", False), ("disposable", "google", False), ("unknown", "google", False)])
+def test_the_pass_rule_and_the_recheck(monkeypatch, result, host, passes):
     monkeypatch.setattr(nbm, "nb_check", lambda email: {"result": result})
+    monkeypatch.setattr(nbm, "mail_host", lambda domain: host)
     assert neverbounce_passes("dana@glow.com") is passes
 
 
@@ -117,12 +119,20 @@ def run(monkeypatch, rows, nb):
     return n, dict(db.updates)
 
 
-def test_only_valid_is_selected_and_the_answer_is_saved(monkeypatch):
-    answers = {"dana@glow1.com": "valid", "dana@glow2.com": "invalid", "dana@glow3.com": "catchall", "dana@glow4.com": "disposable", "dana@glow5.com": "unknown"}
-    n, up = run(monkeypatch, [lead(i) for i in range(1, 6)], lambda e: {"result": answers[e], "flags": ["f"], "checked_at": "t"})
-    assert n == 1 and up[1]["status"] == "selected" and (up[1]["nb_result"], up[1]["nb_flags"], up[1]["nb_checked_at"]) == ("valid", ["f"], "t")
-    assert [up[i]["reject_reason"] for i in (2, 3, 4, 5)] == ["nb_invalid", "nb_catchall", "nb_disposable", "nb_unknown"]
+def test_valid_and_open_catchall_are_selected_and_the_answer_is_saved(monkeypatch):
+    monkeypatch.setattr(nbm, "mail_host", lambda domain: "gateway" if domain == "glow3.com" else "google")
+    answers = {"dana@glow1.com": "valid", "dana@glow2.com": "invalid", "dana@glow3.com": "catchall", "dana@glow4.com": "disposable", "dana@glow5.com": "unknown", "dana@glow6.com": "catchall"}
+    n, up = run(monkeypatch, [lead(i) for i in range(1, 7)], lambda e: {"result": answers[e], "flags": ["f"], "checked_at": "t"})
+    assert n == 2 and up[1]["status"] == "selected" and (up[1]["nb_result"], up[1]["nb_flags"], up[1]["nb_checked_at"]) == ("valid", ["f"], "t")
+    assert up[6]["status"] == "selected" and up[6]["nb_result"] == "catchall"  # a catch-all off a filter host passes
+    assert [up[i]["reject_reason"] for i in (2, 3, 4, 5)] == ["nb_invalid", "nb_catchall", "nb_disposable", "nb_unknown"]  # 3 is a catch-all behind a filter
     assert all("status" not in up[i] for i in (2, 3, 4, 5))  # stay signalled
+
+
+def test_a_saved_valid_or_catchall_answer_is_reused_without_a_second_charge(monkeypatch):
+    monkeypatch.setattr(nbm, "mail_host", lambda domain: "google")
+    n, up = run(monkeypatch, [lead(1, nb_result="catchall", nb_flags=["f"], nb_checked_at="t0")], lambda e: pytest.fail("no second charge"))
+    assert n == 1 and up[1]["status"] == "selected" and up[1]["nb_checked_at"] == "t0"
 
 
 def test_error_leaves_the_lead_untouched_for_the_next_select(monkeypatch):

@@ -6,7 +6,7 @@ from datetime import date
 
 from gtm.budget import BudgetExceeded
 from gtm.db import fetch_all
-from gtm.neverbounce import NeverBounceError, nb_check
+from gtm.neverbounce import NeverBounceError, nb_check, nb_passes
 from gtm.recontact import OPEN_TOUCH_STATUSES, keys as row_keys, lead_released, released_keys
 from gtm.settings_store import setting
 from gtm.signals import VECTORS
@@ -18,7 +18,7 @@ REASON_SYSTEM = (
     'Reply with JSON {"reason": str}. No numbers beyond the ones given and no claims about their performance.'
 )
 
-NB_REJECT = {"invalid", "disposable", "catchall"}
+NB_REJECT = {"invalid", "disposable"}  # decided for good; catchall is decided by nb_passes (it depends on the mail host); unknown is tried again
 
 
 def blocked_reason(lead: dict, suppressed: set[str], contacted: set[str]) -> str | None:
@@ -103,8 +103,9 @@ def _blocklists(db, today: date | None = None) -> tuple[set[str], set[str]]:
 
 
 def run_select(db, llm, batch_id: str, nb=nb_check) -> int:
-    """A lead the rules pick gets one NeverBounce check; only `valid` is selected. invalid, disposable and catchall stay signalled
-    with reject_reason nb_<result> and are not checked again; unknown, any error or a spent daily cap leave it for the next select (fail closed)."""
+    """A lead the rules pick gets one NeverBounce check and is selected only when nb_passes says so (valid, or catchall off a filter host).
+    A saved valid or catchall answer is reused, not paid for again. invalid and disposable stay signalled for good (reject_reason nb_<result>);
+    a catchall behind a filter, unknown, any error or a spent daily cap leave it signalled, and the paid ones are asked again only when unknown or failed."""
     rows = db.table("leads").select("*").eq("batch_id", batch_id).eq("status", Status.SIGNALLED.value).execute().data
     suppressed, contacted = _blocklists(db)
     selected, nb_stop = 0, False
@@ -114,18 +115,21 @@ def run_select(db, llm, batch_id: str, nb=nb_check) -> int:
             if lead.get("nb_result") in NB_REJECT:  # checked on an earlier select: no second charge
                 db.table("leads").update({"reject_reason": f"nb_{lead['nb_result']}"}).eq("id", lead["id"]).execute()
                 continue
-            if nb_stop:
-                continue
-            try:
-                with spend_context(batch_id=batch_id, lead_id=lead["id"]):
-                    checked = nb(lead["owner_email"])
-            except BudgetExceeded:
-                nb_stop = True  # the daily cap: the rest wait for the next select
-                continue
-            except NeverBounceError:
-                continue
+            if lead.get("nb_result") in ("valid", "catchall"):  # checked on an earlier select: use the saved answer, no second charge
+                checked = {"result": lead["nb_result"], "flags": lead.get("nb_flags") or [], "checked_at": lead.get("nb_checked_at")}
+            else:
+                if nb_stop:
+                    continue
+                try:
+                    with spend_context(batch_id=batch_id, lead_id=lead["id"]):
+                        checked = nb(lead["owner_email"])
+                except BudgetExceeded:
+                    nb_stop = True  # the daily cap: the rest wait for the next select
+                    continue
+                except NeverBounceError:
+                    continue
             record = {"nb_result": checked["result"], "nb_flags": checked["flags"], "nb_checked_at": checked["checked_at"]}
-            if checked["result"] != "valid":
+            if not nb_passes(checked["result"], lead["owner_email"]):
                 db.table("leads").update({**record, "reject_reason": f"nb_{checked['result']}"}).eq("id", lead["id"]).execute()
                 continue
             with spend_context(batch_id=batch_id, lead_id=lead["id"]):

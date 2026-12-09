@@ -13,7 +13,7 @@ from gtm.buyer import MIN_SCORE
 from gtm.gmail import create_draft, draft_thread_id, label_id, label_thread, send_draft, thread_messages
 from gtm.hunter import HunterPool
 from gtm.mailhost import risk
-from gtm.neverbounce import nb_check
+from gtm.neverbounce import nb_check, nb_passes
 from gtm.replies import run_replies
 from gtm.select import _blocklists, blocked_reason
 from gtm.settings_store import clear_cache, setting
@@ -106,7 +106,7 @@ def recheck_checkers(settings: Settings) -> list:
         return c.get("verification_status") == "valid" and (c.get("score") or 0) >= MIN_SCORE
 
     def neverbounce(email: str) -> bool:
-        return nb_check(email)["result"] == "valid"  # raises on any error or a spent cap, so the touch waits instead of being held
+        return nb_passes(nb_check(email)["result"], email)  # raises on any error or a spent cap, so the touch waits instead of being held
     return [hunter, neverbounce]
 
 
