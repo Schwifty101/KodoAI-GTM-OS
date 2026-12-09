@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from datetime import date
 
+from gtm.budget import BudgetExceeded
 from gtm.db import fetch_all
+from gtm.neverbounce import NeverBounceError, nb_check
 from gtm.recontact import OPEN_TOUCH_STATUSES, keys as row_keys, lead_released, released_keys
 from gtm.settings_store import setting
 from gtm.signals import VECTORS
@@ -15,6 +17,8 @@ REASON_SYSTEM = (
     "Write one plain sentence (at most 25 words) saying why this med spa is worth emailing, using only the facts given. "
     'Reply with JSON {"reason": str}. No numbers beyond the ones given and no claims about their performance.'
 )
+
+NB_REJECT = {"invalid", "disposable", "catchall"}
 
 
 def blocked_reason(lead: dict, suppressed: set[str], contacted: set[str]) -> str | None:
@@ -98,16 +102,35 @@ def _blocklists(db, today: date | None = None) -> tuple[set[str], set[str]]:
     return sup, contacted
 
 
-def run_select(db, llm, batch_id: str) -> int:
+def run_select(db, llm, batch_id: str, nb=nb_check) -> int:
+    """A lead the rules pick gets one NeverBounce check; only `valid` is selected. invalid, disposable and catchall stay signalled
+    with reject_reason nb_<result> and are not checked again; unknown, any error or a spent daily cap leave it for the next select (fail closed)."""
     rows = db.table("leads").select("*").eq("batch_id", batch_id).eq("status", Status.SIGNALLED.value).execute().data
     suppressed, contacted = _blocklists(db)
-    selected = 0
+    selected, nb_stop = 0, False
     for lead in rows:
         ok, code = select_decision(lead, suppressed, contacted)
         if ok:
+            if lead.get("nb_result") in NB_REJECT:  # checked on an earlier select: no second charge
+                db.table("leads").update({"reject_reason": f"nb_{lead['nb_result']}"}).eq("id", lead["id"]).execute()
+                continue
+            if nb_stop:
+                continue
+            try:
+                with spend_context(batch_id=batch_id, lead_id=lead["id"]):
+                    checked = nb(lead["owner_email"])
+            except BudgetExceeded:
+                nb_stop = True  # the daily cap: the rest wait for the next select
+                continue
+            except NeverBounceError:
+                continue
+            record = {"nb_result": checked["result"], "nb_flags": checked["flags"], "nb_checked_at": checked["checked_at"]}
+            if checked["result"] != "valid":
+                db.table("leads").update({**record, "reject_reason": f"nb_{checked['result']}"}).eq("id", lead["id"]).execute()
+                continue
             with spend_context(batch_id=batch_id, lead_id=lead["id"]):
                 reason = _reason(llm, lead, code)
-            patch = {"status": Status.SELECTED.value, "select_reason": reason, "reject_reason": None}
+            patch = {"status": Status.SELECTED.value, "select_reason": reason, "reject_reason": None, **record}
             selected += 1
         elif code == "suppressed":
             patch = {"status": Status.SUPPRESSED.value, "reject_reason": code}

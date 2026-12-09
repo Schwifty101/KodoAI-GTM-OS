@@ -15,6 +15,7 @@ DEFAULTS: dict[str, bool | int | float | str | dict | list] = {
     # proposed daily caps, owner adjusts
     "cap_apify_usd_day": 2.0, "cap_serper_queries_day": 700, "cap_gemini_usd_day": 5.0,
     "cap_hunter_credits_day": 100, "cap_prospeo_credits_day": 20, "cap_harvest_usd_day": 0.5,
+    "cap_neverbounce_day": 200,  # one check per lead about to be selected
     "cap_serper_maps_credits_day": 300,  # about 100 Maps calls of 3 credits
     "scrape_provider": "apify",  # apify | serper
     # metro walk (set from docs/spikes/tile_tuning.md); walk_queries is ordered, comma separated
