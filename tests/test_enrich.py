@@ -257,3 +257,11 @@ def test_enrich_parser_accepts_named_only():
     a = build_parser().parse_args(["enrich", "--batch", "x", "--retry-no-buyer", "--named-only"])
     assert a.named_only and a.retry_no_buyer
     assert not build_parser().parse_args(["enrich", "--batch", "x"]).named_only
+
+
+@pytest.mark.db  # needs migration 0022 (leads.hunter_status, hunter_score, verified_at)
+def test_enrich_saves_hunters_status_score_and_time(cleaned):
+    db, bid = cleaned
+    run_enrich(db, [lambda lead: [cand(email="dana@" + lead["domain"], score=88)] if lead["domain"] == "spa0.com" else []], bid)
+    r = db.table("leads").select("hunter_status,hunter_score,verified_at").eq("batch_id", bid).eq("domain", "spa0.com").execute().data[0]
+    assert (r["hunter_status"], r["hunter_score"]) == ("valid", 88) and r["verified_at"]

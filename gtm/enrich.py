@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from gtm.buyer import is_decision_maker, is_role_email, pick_buyer, seniority  # noqa: F401  (re-exported: the plan's interface)
+from gtm.buyer import check_record, is_decision_maker, is_role_email, pick_buyer, seniority  # noqa: F401  (re-exported: the plan's interface)
 from gtm.budget import BudgetExceeded
 from gtm.hunter import HunterPool, OutOfCredits
 from gtm.sitescrape import find_owner_candidates, fetch_with_fallback
@@ -72,7 +72,7 @@ def run_enrich(db, finders: list, batch_id: str, limit: int | None = None, retry
             break
         if buyer:
             patch = {"status": Status.ENRICHED.value, "owner_name": f"{buyer['first_name']} {buyer['last_name']}", "owner_title": buyer["position"],
-                     "owner_email": buyer["email"], "email_source": buyer["source"], "email_verified": True}
+                     "owner_email": buyer["email"], "email_source": buyer["source"], "email_verified": True, **check_record(buyer)}
         else:
             patch = {"status": Status.NO_BUYER.value, **_contact(seen)}
         db.table("leads").update(patch).eq("id", r["id"]).execute()

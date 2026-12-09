@@ -120,3 +120,12 @@ def test_blocked_leads_spend_nothing_and_become_suppressed(monkeypatch):
 def test_limit_caps_leads_and_already_verified_are_skipped():
     ls = [lead("1"), lead("2"), lead("3", email_verified=True)]
     assert run_verify_sheet(FakeDB(ls), Pool(), "b", limit=1) == {"enriched": 1}
+
+
+def test_hunter_answer_is_saved_on_the_lead_pass_or_fail():
+    ls = [lead("1"), lead("2", owner_email="x@spa.com")]
+    run_verify_sheet(FakeDB(ls), Pool(status="accept_all", score=60), "b")
+    assert [(r["hunter_status"], r["hunter_score"]) for r in ls] == [("accept_all", 60)] * 2 and all(r["verified_at"] for r in ls)
+    ok = [lead()]
+    run_verify_sheet(FakeDB(ok), Pool(score=88), "b")
+    assert (ok[0]["hunter_status"], ok[0]["hunter_score"]) == ("valid", 88)

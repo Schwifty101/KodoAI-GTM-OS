@@ -48,3 +48,10 @@ def pick_buyer(candidates: list[dict]) -> dict | None:
         if c.get("email") and not is_role_email(c["email"]) and c.get("verification_status") == "valid" and (c.get("score") or 0) >= MIN_SCORE and is_decision_maker(c.get("position"))
     ]
     return min(ok, key=lambda c: seniority(c["position"])) if ok else None
+
+
+def check_record(c: dict) -> dict:
+    """What Hunter said about this address, saved on the lead (migration 0022) so a bounce can be traced back to its check."""
+    from datetime import datetime, timezone
+
+    return {"hunter_status": c.get("verification_status"), "hunter_score": c.get("score"), "verified_at": datetime.now(timezone.utc).isoformat()}

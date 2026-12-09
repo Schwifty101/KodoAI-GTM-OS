@@ -3,20 +3,23 @@
 from __future__ import annotations
 
 from gtm.budget import BudgetExceeded
-from gtm.buyer import is_decision_maker, is_role_email, pick_buyer
+from gtm.buyer import check_record, is_decision_maker, is_role_email, pick_buyer
 from gtm.costs import spend_context
 from gtm.hunter import OutOfCredits
 from gtm.select import _blocklists, blocked_reason
 from gtm.status import Status
 
 
-def verify_lead(pool, lead: dict, email: str, bucket: str) -> bool:
+def verify_lead(pool, lead: dict, email: str, bucket: str, record: dict | None = None) -> bool:
     """True when `email` passes the buyer rule for this lead's saved name and title. A lead that cannot qualify
-    (no named decision-maker, role address) fails without spending a credit. Raises OutOfCredits or BudgetExceeded."""
+    (no named decision-maker, role address) fails without spending a credit. Raises OutOfCredits or BudgetExceeded.
+    When `record` is given it is filled with Hunter's answer (see check_record) once a check was made, pass or fail."""
     if not ((lead.get("owner_name") or "").strip() and is_decision_maker(lead.get("owner_title")) and not is_role_email(email)):
         return False
     first, _, last = lead["owner_name"].strip().partition(" ")  # same split as gtm.enrich for saved names
     v = pool.verify_email(email, bucket)
+    if record is not None:
+        record.update(check_record(v))
     return pick_buyer([{**v, "first_name": first, "last_name": last, "position": lead["owner_title"]}]) is not None
 
 
@@ -35,13 +38,14 @@ def run_verify_sheet(db, pool, batch_id: str, limit: int | None = None, bucket: 
         if not ((r.get("owner_name") or "").strip() and is_decision_maker(r.get("owner_title"))):
             counts["skipped"] = counts.get("skipped", 0) + 1  # no named owner or not a decision-maker: left for the normal enrich route
             continue
+        rec: dict = {}
         try:
             with spend_context(batch_id=batch_id, lead_id=r["id"]):
-                buyer = verify_lead(pool, r, r["owner_email"], bucket)
+                buyer = verify_lead(pool, r, r["owner_email"], bucket, rec)
         except (OutOfCredits, BudgetExceeded):
             counts["out_of_credits"] = len(rows) - done  # stay `cleaned`: running out is not "no buyer"
             break
-        patch = {"status": Status.ENRICHED.value, "email_verified": True} if buyer else {"status": Status.NO_BUYER.value}
+        patch = {**rec, **({"status": Status.ENRICHED.value, "email_verified": True} if buyer else {"status": Status.NO_BUYER.value})}
         db.table("leads").update(patch).eq("id", r["id"]).execute()
         key = "enriched" if buyer else "no_buyer"
         counts[key] = counts.get(key, 0) + 1

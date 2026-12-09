@@ -135,10 +135,11 @@ def run_queue(db, svc, pool, sheet_id: str, size: int, confirm: bool = False) ->
     leads = {r["id"]: r for r in _in(db, "leads", "id,owner_name,owner_title", "id", pasted)}
     for done, i in enumerate(pasted):
         email = rows[i][4].strip().lower()
+        rec: dict = {}
         try:
             with spend_context(lead_id=i):
                 # a malformed paste fails with no spend; queue spend is the daily bucket, not the import allowance
-                ok = bool(re.fullmatch(r"\S+@\S+\.\S+", email)) and verify_lead(pool, leads[i], email, "hunter")
+                ok = bool(re.fullmatch(r"\S+@\S+\.\S+", email)) and verify_lead(pool, leads[i], email, "hunter", rec)
         except (OutOfCredits, BudgetExceeded):
             counts["out_of_credits"] = len(pasted) - done  # the rows stay waiting, typed emails kept
             break
@@ -146,7 +147,7 @@ def run_queue(db, svc, pool, sheet_id: str, size: int, confirm: bool = False) ->
             counts["errors"] += 1
             continue
         if ok:
-            db.table("leads").update({"status": Status.ENRICHED.value, "email_verified": True, "owner_email": email, "email_source": "contactout"}).eq("id", i).execute()
+            db.table("leads").update({"status": Status.ENRICHED.value, "email_verified": True, "owner_email": email, "email_source": "contactout", **rec}).eq("id", i).execute()
         # a failed paste is not stored; the lead stays no_buyer and is never re-queued
         db.table("sheet_rows").update({"queue_state": "verified" if ok else "failed"}).eq("lead_id", i).execute()
         waiting_ids.remove(i)
