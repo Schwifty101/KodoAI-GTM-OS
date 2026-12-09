@@ -118,5 +118,5 @@ def thread_messages(svc, thread_id: str) -> list[dict]:
 def recent_bounces(svc, days: int = 7) -> list[dict]:
     """Delivery-failure notices often arrive outside the original thread, so search for them."""
     q = f"from:(mailer-daemon OR postmaster) newer_than:{days}d"
-    ids = svc.users().messages().list(userId="me", q=q).execute().get("messages", [])
-    return [parse_message(svc.users().messages().get(userId="me", id=i["id"], format="full").execute()) for i in ids]
+    ids = svc.users().messages().list(userId="me", q=q).execute(num_retries=6).get("messages", [])  # same quota-403 retry as thread_messages
+    return [parse_message(svc.users().messages().get(userId="me", id=i["id"], format="full").execute(num_retries=6)) for i in ids]
