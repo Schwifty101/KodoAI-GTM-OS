@@ -109,7 +109,7 @@ def run_select(db, llm, batch_id: str, nb=nb_check) -> int:
     a catchall behind a filter, unknown, any error or a spent daily cap leave it signalled, and the paid ones are asked again only when unknown or failed."""
     rows = db.table("leads").select("*").eq("batch_id", batch_id).eq("status", Status.SIGNALLED.value).execute().data
     suppressed, contacted = _blocklists(db)
-    selected, nb_stop, nb_errors = 0, False, []
+    selected, nb_stop, nb_errors, nb_ok = 0, False, [], 0
     for lead in rows:
         ok, code = select_decision(lead, suppressed, contacted)
         if ok:
@@ -130,6 +130,7 @@ def run_select(db, llm, batch_id: str, nb=nb_check) -> int:
                 except NeverBounceError as e:
                     nb_errors.append(str(e))  # a missing key or an outage must not look like \"no good leads\"
                     continue
+            nb_ok += 1
             record = {"nb_result": checked["result"], "nb_flags": checked["flags"], "nb_checked_at": checked["checked_at"]}
             if not nb_passes(checked["result"], lead["owner_email"]):
                 db.table("leads").update({**record, "reject_reason": f"nb_{checked['result']}"}).eq("id", lead["id"]).execute()
@@ -143,6 +144,8 @@ def run_select(db, llm, batch_id: str, nb=nb_check) -> int:
         else:
             patch = {"reject_reason": code}
         db.table("leads").update(patch).eq("id", lead["id"]).execute()
+    if nb_errors and not nb_ok:  # every check failed (no key, an outage): fail the job so autopilot shows "errors" and retries, instead of finishing "done" with nothing selected
+        raise RuntimeError(f"NeverBounce: all {len(nb_errors)} checks failed, nothing was selected (first error: {nb_errors[0]})")
     if nb_errors:
         print(f"select: {len(nb_errors)} NeverBounce checks failed, those leads wait for the next select (first error: {nb_errors[0]})", file=sys.stderr)
     return selected

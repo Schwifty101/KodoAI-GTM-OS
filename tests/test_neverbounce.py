@@ -139,15 +139,18 @@ def test_error_leaves_the_lead_untouched_for_the_next_select(monkeypatch):
     def down(e):
         raise NeverBounceError("down")
 
-    assert run(monkeypatch, [lead(1)], down) == (0, {})
+    with pytest.raises(RuntimeError, match="all 1 checks failed"):  # every check failed: the job fails loudly (autopilot shows errors and retries)
+        run(monkeypatch, [lead(1)], down)
 
 
-def test_failed_checks_are_reported_not_silent(monkeypatch, capsys):
-    def down(e):
-        raise NeverBounceError("NEVERBOUNCE_API_KEY is not set")
+def test_some_failed_checks_are_reported_not_silent(monkeypatch, capsys):
+    def flaky(e):
+        if e == "dana@glow2.com":
+            raise NeverBounceError("temp")
+        return {"result": "valid", "flags": [], "checked_at": "t"}
 
-    run(monkeypatch, [lead(1), lead(2)], down)
-    assert "2 NeverBounce checks failed" in capsys.readouterr().err
+    n, up = run(monkeypatch, [lead(1), lead(2)], flaky)
+    assert n == 1 and 2 not in up and "1 NeverBounce checks failed" in capsys.readouterr().err
 
 
 def test_cap_stops_further_checks_but_not_the_pass(monkeypatch):
