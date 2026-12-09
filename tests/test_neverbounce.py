@@ -142,6 +142,14 @@ def test_error_leaves_the_lead_untouched_for_the_next_select(monkeypatch):
     assert run(monkeypatch, [lead(1)], down) == (0, {})
 
 
+def test_failed_checks_are_reported_not_silent(monkeypatch, capsys):
+    def down(e):
+        raise NeverBounceError("NEVERBOUNCE_API_KEY is not set")
+
+    run(monkeypatch, [lead(1), lead(2)], down)
+    assert "2 NeverBounce checks failed" in capsys.readouterr().err
+
+
 def test_cap_stops_further_checks_but_not_the_pass(monkeypatch):
     calls = []
 
