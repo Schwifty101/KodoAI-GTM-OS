@@ -34,7 +34,7 @@ New file `gtm/mailhost.py` (one small module, shared by 2 and 3):
 Item 1, re-check parked emails (`gtm/send.py`, in `send_scheduled`, before the Gmail draft is created):
 
 - Applies to Touch 1 only. A touch is "parked" when `scheduled_for` (the draft date) is more than 7 days before today.
-- It uses Hunter's verifier (`HunterPool.verify_email`, bucket `hunter`, 0.5 credit) and the existing buyer rule (valid and score at least 75). My call: Hunter, not NeverBounce, so A does not depend on B.
+- The re-check is a list of checkers and EVERY checker must pass (owner's call, 2026-12-09). Parent A builds the list with one checker: Hunter's verifier (`HunterPool.verify_email`, bucket `hunter`, 0.5 credit) and the existing buyer rule (valid and score at least 75). Parent B adds NeverBounce to the same list in a small final commit once its adapter exists (only `valid` passes). Whether a repeat check of an already-checked email is free on NeverBounce (the plan says duplicates are free) is not documented: the manual 2-email live test settles it.
 - Pass: set `scheduled_for` to today (this is the "checked" marker, so no new column) and send as normal.
 - Fail: touch goes to `held` with problem `email_stale`; counts as `held` in the tick result. The lead stays `drafted`.
 - Out of credits or Hunter error: fail closed (do not send this tick, leave the touch scheduled).
@@ -71,6 +71,10 @@ The reference covers the single check endpoint, result codes and flags. It does 
 - Parent B treats anything that is not HTTP 200 with `status` equal to `success` as an error (fail closed, retry later).
 - First live use is a 2-email manual test, to see the real error and `credits_info` shapes. Owner says yes before it runs.
 
+## Later (not in this work)
+
+- NeverBounce plan extras: 200 AI-picked leads a month (useful only once the plan has enough data from us), webhooks, workflows and the bulk API. The owner may integrate these later.
+
 ## Rollout
 
 1. Merge A, then B (the migration is applied by the owner before B is deployed).
@@ -80,7 +84,7 @@ The reference covers the single check endpoint, result codes and flags. It does 
 ## Calls I made (for the owner to check)
 
 - Parked means the draft date is more than 7 days old, Touch 1 only; a pass resets the date.
-- Item 1 uses Hunter, not NeverBounce.
+- Item 1: every checker must pass. A ships it with Hunter only; B adds NeverBounce to the list.
 - Item 2 has no hold in A; the hold comes from NeverBounce in B.
 - NeverBounce runs at `select`, and only `valid` passes.
 - Pause: 50 sends and at least 3 bounces.
