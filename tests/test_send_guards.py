@@ -114,3 +114,12 @@ def test_schedule_order_puts_google_before_gateway_and_follow_ups_first(fake, mo
     db = DB()
     assert send.schedule_approved(db, {"id": "m"}, NOW, SETTINGS, random.Random(1)) == 5
     assert db.ids == [5, 3, 2, 1, 4]  # follow-up first, then google, other, then the two risky ones
+
+
+def test_the_recheck_list_is_hunter_then_neverbounce(monkeypatch):
+    class Pool:
+        def __init__(self, keys): pass
+        def verify_email(self, email): return {"verification_status": "valid", "score": 90}
+    monkeypatch.setattr(send, "HunterPool", Pool)
+    monkeypatch.setattr(send, "nb_check", lambda email: {"result": "catchall"})
+    assert [c("a@b.c") for c in send.recheck_checkers(SETTINGS)] == [True, False]  # all() of these fails: the touch is held
