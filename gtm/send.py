@@ -9,7 +9,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from gtm.config import Settings, get_settings
 from gtm.db import fetch_all
+from gtm.buyer import MIN_SCORE
 from gtm.gmail import create_draft, draft_thread_id, label_id, label_thread, send_draft, thread_messages
+from gtm.hunter import HunterPool
+from gtm.mailhost import risk
 from gtm.replies import run_replies
 from gtm.select import _blocklists, blocked_reason
 from gtm.settings_store import clear_cache, setting
@@ -85,6 +88,24 @@ def _touches(db, mailbox_id: str, status: str, since: str | None = None) -> list
     return fetch_all(q)
 
 
+PARKED_DAYS = 7  # a Touch 1 drafted longer ago than this has its email checked again before sending
+
+
+def _email_risk(t: dict) -> int:
+    email = t["leads"].get("owner_email") or ""
+    return risk(email.rsplit("@", 1)[-1] if "@" in email else t["leads"].get("domain"))
+
+
+def recheck_checkers(settings: Settings) -> list:
+    """Every checker must pass for a parked email to send. Each is a function email -> bool; it raises when it cannot answer (the touch then waits)."""
+    pool = HunterPool(settings.hunter_keys)
+
+    def hunter(email: str) -> bool:
+        c = pool.verify_email(email)
+        return c.get("verification_status") == "valid" and (c.get("score") or 0) >= MIN_SCORE
+    return [hunter]
+
+
 def schedule_approved(db, mailbox: dict, now: datetime, settings: Settings, rng: random.Random | None = None, anytime: bool = False) -> int:
     """Approved -> scheduled in spaced slots (2-5 minutes apart, per mailbox) in the lead's morning window, while today's allowance has room. Follow-ups first."""
     rng, now = rng or random.Random(), now.astimezone(timezone.utc)
@@ -94,7 +115,7 @@ def schedule_approved(db, mailbox: dict, now: datetime, settings: Settings, rng:
     suppressed, contacted = _blocklists(db)
     last = max([now] + [datetime.fromisoformat(t["send_at"]) for t in _touches(db, mb, "scheduled") if t["send_at"]])
     n = 0
-    for t in sorted(_touches(db, mb, "approved"), key=lambda t: (-t["touch_no"], window_end(now, t["leads"].get("tz")), t["approved_at"] or "")):  # earliest-closing window first: one cursor serves mixed zones
+    for t in sorted(_touches(db, mb, "approved"), key=lambda t: (-t["touch_no"], _email_risk(t), window_end(now, t["leads"].get("tz")), t["approved_at"] or "")):  # earliest-closing window first: one cursor serves mixed zones
         if room <= 0:
             break
         lead = t["leads"]
@@ -143,7 +164,7 @@ def _apply_label(svc, thread: str, out: Counter) -> None:
         print(f"label failed: {e}")
 
 
-def send_scheduled(db, gmail_for, mailbox: dict, now: datetime, settings: Settings, anytime: bool = False) -> dict[str, int]:
+def send_scheduled(db, gmail_for, mailbox: dict, now: datetime, settings: Settings, anytime: bool = False, checkers: list | None = None) -> dict[str, int]:
     """Send scheduled touches whose send_at has come. Re-checks stop/suppression, claims scheduled -> sending atomically, then drafts and sends the stored text."""
     out: Counter = Counter()
     suppressed, contacted = _blocklists(db)
@@ -161,6 +182,19 @@ def send_scheduled(db, gmail_for, mailbox: dict, now: datetime, settings: Settin
         if not (anytime or in_window(now, lead.get("tz"))):
             out["deferred"] += 1
             continue
+        if t["touch_no"] == 1 and t["scheduled_for"] and date.fromisoformat(t["scheduled_for"]) < now.date() - timedelta(days=PARKED_DAYS):  # parked: re-check the address; a pass resets the date
+            checkers = recheck_checkers(settings) if checkers is None else checkers
+            try:
+                ok = all(check(lead["owner_email"]) for check in checkers)
+            except Exception as e:  # out of credits or API trouble: fail closed, the touch stays scheduled
+                print(f"send: email re-check failed for touch {t['id']}: {type(e).__name__}: {e}")
+                out["recheck_error"] += 1
+                continue
+            if not ok:
+                db.table("touches").update({"status": "held", "problems": ["email_stale"], "approved_at": None}).eq("id", t["id"]).eq("status", "scheduled").execute()
+                out["held"] += 1
+                continue
+            db.table("touches").update({"scheduled_for": now.date().isoformat()}).eq("id", t["id"]).execute()
         if not db.table("touches").update({"status": "sending"}).eq("id", t["id"]).eq("status", "scheduled").execute().data:
             continue  # another sender claimed it
         try:
@@ -183,6 +217,8 @@ def send_scheduled(db, gmail_for, mailbox: dict, now: datetime, settings: Settin
             db.table("leads").update({"status": Status.SENT.value}).eq("id", t["lead_id"]).execute()
             contacted |= {v.lower() for v in (lead["owner_email"], lead["domain"]) if v}  # a second Touch 1 to this company in the same run is blocked
         out["sent"] += 1
+        if _email_risk(t) == 2:
+            out["risky"] += 1
     return dict(out)
 
 
