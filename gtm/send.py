@@ -222,9 +222,9 @@ def send_scheduled(db, gmail_for, mailbox: dict, now: datetime, settings: Settin
     return dict(out)
 
 
-def should_pause(sent: int, bounced: int, complaints: int, *, rate: float = 0.03, min_sends: int = 20) -> bool:
-    """Any complaint pauses. A bounce rate only counts once there are enough sends to mean something."""
-    return complaints >= 1 or (sent >= min_sends and bounced / sent > rate)
+def should_pause(sent: int, bounced: int, complaints: int, *, rate: float = 0.03, min_sends: int = 50, min_bounces: int = 3) -> bool:
+    """Any complaint pauses. A bounce rate only counts once there are enough sends and enough bounces to mean something."""
+    return complaints >= 1 or (sent >= min_sends and bounced >= min_bounces and bounced / sent > rate)
 
 
 def _day(ts: str | None) -> str:
@@ -236,7 +236,7 @@ def _auto_pause(db, mailbox: dict, now: datetime, s: Settings) -> bool:
     since = max((now.date() - timedelta(days=WINDOW_DAYS)).isoformat(), mailbox.get("ramp_from") or "")  # clearing a pause sets ramp_from: the old bounces must not re-pause it
     recent = _touches(db, mailbox["id"], "sent", since)
     bounced = len({t["lead_id"] for t in recent if t["leads"]["status"] == Status.BOUNCED.value})
-    if not should_pause(len(recent), bounced, 0, rate=s.pause_bounce_rate, min_sends=s.pause_min_sends):
+    if not should_pause(len(recent), bounced, 0, rate=s.pause_bounce_rate, min_sends=s.pause_min_sends, min_bounces=s.pause_min_bounces):
         return False
     db.table("mailboxes").update({"paused": True, "paused_reason": f"bounce rate {bounced}/{len(recent)} sends in {WINDOW_DAYS} days"}).eq("id", mailbox["id"]).execute()
     return True

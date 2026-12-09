@@ -16,7 +16,7 @@ import { batchBase, fillLabel, loadBatchNos, type BatchNoRow } from "@/lib/batch
 import { COLS, DASH_LEAD_SELECT, batchLabel, costRows, dashboardRows, pct, type DashLead, type Funnel } from "@/lib/dashboard";
 import type { BatchMetrics } from "@/lib/types";
 import {
-  addSpend, allocateSpend, batchRows, byAngle, byOpener, hint0017, historyRows, isTestLead, isTestRun, perUnit, previousRange, pricedUsd, scrapingDays, spendFrom, undatedCounts, whereLeadsDie,
+  addSpend, allocateSpend, batchRows, bouncesBySource, byAngle, byOpener, hint0017, historyRows, isTestLead, isTestRun, perUnit, previousRange, pricedUsd, scrapingDays, spendFrom, undatedCounts, whereLeadsDie,
   type CostDay, type Grain, type HistoryRow, type LeadRow, type Prices, type Spend, type TileRow, type TouchRow,
 } from "@/lib/metrics";
 import { batchFunnelChart, chartMoney, costBars, dieRows, historyChart, metricsHeader, providerBars, providerLabel, unpricedText } from "@/lib/metricsCharts";
@@ -160,6 +160,7 @@ export default function Metrics() {
   const batchFilter = angleBatch === "" ? undefined : Number(angleBatch);
   const angles = byAngle(data.leads, data.touches, batchFilter);
   const openers = byOpener(data.leads, data.touches, batchFilter);
+  const bySource = bouncesBySource(data.leads, data.touches);
   const dies = whereLeadsDie(data.leads);
   const undated = undatedCounts(data.touches, data.leads);
   const inRange = rangeOk ? spendFrom(data.costs.filter((c) => c.day.slice(0, 10) >= from && c.day.slice(0, 10) <= to)) : {};
@@ -394,6 +395,24 @@ export default function Metrics() {
         </>
       )}
       {mLoaded && !mErr && openers.length === 0 && <p className="muted">No first emails have been sent yet, so there is nothing to compare.</p>}
+
+      <h2>Bounces by source</h2>
+      <p className="muted">How the address was found, over every first email sent. The batch filter does not apply here.</p>
+      {bySource.length > 0 && (
+        <table className="table table-cards">
+          <thead>
+            <tr><th>Source</th><th>Sent</th><th>Bounced</th></tr>
+          </thead>
+          <tbody>
+            {bySource.map((r) => (
+              <tr key={r.source}>
+                <td data-label="Source">{r.source}</td><td data-label="Sent">{r.sent}</td><td data-label="Bounced">{kOf(r.bounced, r.sent)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {mLoaded && !mErr && bySource.length === 0 && <p className="muted">No first emails have been sent yet.</p>}
 
       <h2>All the numbers</h2>
       <Section title="Details">

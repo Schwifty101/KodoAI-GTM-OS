@@ -1,7 +1,7 @@
 // Pure-logic checks for web/lib/metrics.ts. No database, no network.
 // Run: cd web && npx tsx scripts/metrics_unit.mts (also under TZ=Asia/Karachi and TZ=America/Los_Angeles)
 import {
-  addSpend, allocateSpend, batchRows, byAngle, byOpener, cohort, dropTestRuns, historyRows, isOwner, isPositive, isReplied, isTestLead, isTestRun,
+  addSpend, allocateSpend, batchRows, bouncesBySource, byAngle, byOpener, cohort, dropTestRuns, historyRows, isOwner, isPositive, isReplied, isTestLead, isTestRun,
   hint0017, perUnit, scrapingDays, periodRange, periodStart, previousRange, pricedUsd, rate, spendFrom, undatedCounts, whereLeadsDie,
   type CostDay, type LeadRow, type Spend, type TouchRow,
 } from "../lib/metrics";
@@ -242,6 +242,13 @@ check("hint0017: a missing 0017 column or view is explained, other errors pass t
   });
   const r = d[1];
   check("scrapingDays: tiles, new, rejected, no owner, ready and Apify only; hand-marked tiles and test leads skipped", d.length === 2 && r.tiles === 1 && r.found === 80 && r.fresh === 54 && r.saturated === 1 && r.rejected === 1 && r.noOwner === 1 && r.ready === 1 && r.apify === 0.5 && d[0].tiles === 0);
+}
+{
+  const a = lead({ email_source: "search+hunter", status: "bounced" }), b = lead({ email_source: "search+hunter" }), c = lead({ email_source: "prospeo" }), d = lead({ email_source: null }), e = lead({ email_source: "site+hunter" });
+  const t = lead({ email_source: "prospeo", place_id: "TEST_1" });
+  const r = bouncesBySource([a, b, c, d, e, t], [a, b, c, d, t].map((l) => touch(l.id)));
+  check("bouncesBySource: sent and bounced per source, no-send sources and test leads dropped, most sent first",
+    JSON.stringify(r) === JSON.stringify([{ source: "search+hunter", sent: 2, bounced: 1 }, { source: "(unknown)", sent: 1, bounced: 0 }, { source: "prospeo", sent: 1, bounced: 0 }]));
 }
 if (failed) { console.log(`metrics_unit: ${failed} FAILED`); process.exit(1); }
 console.log("metrics_unit: all checks passed");

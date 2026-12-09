@@ -17,7 +17,7 @@ def test_blank_keys_are_ignored():
 
 def test_pause_thresholds_have_defaults():
     s = Settings.from_env({})
-    assert (s.pause_bounce_rate, s.pause_min_sends) == (0.03, 20)
+    assert (s.pause_bounce_rate, s.pause_min_sends, s.pause_min_bounces) == (0.03, 50, 3)
 
 
 def test_harvest_key_is_read_from_harvest_api_key():

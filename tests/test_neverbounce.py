@@ -1,0 +1,147 @@
+from types import SimpleNamespace
+
+import pytest
+
+import gtm.neverbounce as nbm
+import gtm.select as sel
+from gtm.budget import BudgetExceeded
+from gtm.neverbounce import NeverBounceError, nb_check, neverbounce_passes
+
+
+@pytest.fixture
+def logs(monkeypatch):
+    out = []
+    monkeypatch.setattr(nbm, "log_cost", lambda *a, **k: out.append((a, k)))
+    monkeypatch.setattr(nbm.budget, "require", lambda *a, **k: None)
+    return out
+
+
+def ok(result="valid", **kw):
+    return lambda email, key: (200, {"status": "success", "result": result, "flags": ["has_dns"], "execution_time": 100, "credits_info": {"paid_credits_remaining": 9}, **kw})
+
+
+def test_valid_reply_is_returned_and_one_unit_logged(logs):
+    r = nb_check("dana@glow.com", http=ok(), key="k")
+    assert r["result"] == "valid" and r["flags"] == ["has_dns"] and r["checked_at"]
+    (args, kw), = logs
+    assert args[:3] == ("neverbounce", 1, None) and "glow.com" in kw["note"] and "paid_credits_remaining" in kw["note"] and "dana@" not in kw["note"]
+
+
+@pytest.mark.parametrize("reply", [
+    (500, {}), (429, {"status": "throttle_triggered"}), (200, {"status": "auth_failure"}), (200, {}),
+    (200, {"status": "success", "result": "mystery"}), (200, {"status": "success"}),
+])
+def test_anything_but_a_clean_success_is_an_error(logs, reply):
+    with pytest.raises(NeverBounceError):
+        nb_check("dana@glow.com", http=lambda e, k: reply, key="k")
+
+
+def test_error_messages_never_hold_the_key(logs):
+    with pytest.raises(NeverBounceError) as e:
+        nb_check("dana@glow.com", http=lambda e, k: (500, {"message": "secret-key"}), key="secret-key")
+    assert "secret-key" not in str(e.value)
+
+
+def test_no_key_is_an_error_and_makes_no_call(logs, monkeypatch):
+    monkeypatch.setattr(nbm, "get_settings", lambda: SimpleNamespace(neverbounce_api_key=""))
+    with pytest.raises(NeverBounceError):
+        nb_check("dana@glow.com", http=lambda e, k: pytest.fail("no call without a key"))
+
+
+def test_the_daily_cap_stops_the_call(monkeypatch):
+    def over(*a, **k):
+        raise BudgetExceeded("cap")
+
+    monkeypatch.setattr(nbm.budget, "require", over)
+    with pytest.raises(BudgetExceeded):
+        nb_check("dana@glow.com", http=lambda e, k: pytest.fail("capped"), key="k")
+
+
+@pytest.mark.parametrize("result,passes", [("valid", True), ("invalid", False), ("disposable", False), ("catchall", False), ("unknown", False)])
+def test_only_valid_passes_the_recheck(monkeypatch, result, passes):
+    monkeypatch.setattr(nbm, "nb_check", lambda email: {"result": result})
+    assert neverbounce_passes("dana@glow.com") is passes
+
+
+def test_an_error_fails_the_recheck(monkeypatch):
+    def boom(email):
+        raise NeverBounceError("down")
+
+    monkeypatch.setattr(nbm, "nb_check", boom)
+    assert neverbounce_passes("dana@glow.com") is False
+
+
+# ---- run_select with a fake db: no network, no real rows ----
+
+class Q:
+    def __init__(self, db, name):
+        self.db, self.name, self.patch = db, name, None
+
+    def select(self, *_):
+        return self
+
+    def eq(self, k, v):
+        self.key = v
+        return self
+
+    def update(self, patch):
+        self.patch = patch
+        return self
+
+    def execute(self):
+        if self.patch is not None:
+            self.db.updates.append((self.key, self.patch))
+        return SimpleNamespace(data=self.db.rows if self.patch is None and self.name == "leads" else [])
+
+
+class FakeDB:
+    def __init__(self, rows):
+        self.rows, self.updates = rows, []
+
+    def table(self, name):
+        return Q(self, name)
+
+
+SIG = {"current_signal": None, "relevant_handoff": {"text": "Phone only booking."}}
+
+
+def lead(i, **kw):
+    return {"id": i, "status": "signalled", "owner_email": f"dana@glow{i}.com", "email_verified": True, "domain": f"glow{i}.com", "name": "Glow",
+            "vector": "capacity", "signal_led": False, "signal": SIG, "owner_title": "Owner", **kw}
+
+
+def run(monkeypatch, rows, nb):
+    monkeypatch.setattr(sel, "_blocklists", lambda db: (set(), set()))
+    db = FakeDB(rows)
+    n = sel.run_select(db, lambda s, p: {"reason": "ok"}, "b", nb=nb)
+    return n, dict(db.updates)
+
+
+def test_only_valid_is_selected_and_the_answer_is_saved(monkeypatch):
+    answers = {"dana@glow1.com": "valid", "dana@glow2.com": "invalid", "dana@glow3.com": "catchall", "dana@glow4.com": "disposable", "dana@glow5.com": "unknown"}
+    n, up = run(monkeypatch, [lead(i) for i in range(1, 6)], lambda e: {"result": answers[e], "flags": ["f"], "checked_at": "t"})
+    assert n == 1 and up[1]["status"] == "selected" and (up[1]["nb_result"], up[1]["nb_flags"], up[1]["nb_checked_at"]) == ("valid", ["f"], "t")
+    assert [up[i]["reject_reason"] for i in (2, 3, 4, 5)] == ["nb_invalid", "nb_catchall", "nb_disposable", "nb_unknown"]
+    assert all("status" not in up[i] for i in (2, 3, 4, 5))  # stay signalled
+
+
+def test_error_leaves_the_lead_untouched_for_the_next_select(monkeypatch):
+    def down(e):
+        raise NeverBounceError("down")
+
+    assert run(monkeypatch, [lead(1)], down) == (0, {})
+
+
+def test_cap_stops_further_checks_but_not_the_pass(monkeypatch):
+    calls = []
+
+    def capped(e):
+        calls.append(e)
+        raise BudgetExceeded("cap", "daily")
+
+    assert run(monkeypatch, [lead(1), lead(2)], capped) == (0, {}) and len(calls) == 1
+
+
+def test_a_lead_already_rejected_by_neverbounce_is_not_checked_again(monkeypatch):
+    n, up = run(monkeypatch, [lead(1, nb_result="invalid")], lambda e: pytest.fail("no second charge"))
+    assert n == 0 and up == {1: {"reject_reason": "nb_invalid"}}
