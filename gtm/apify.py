@@ -54,7 +54,7 @@ def run_actor(actor: str, run_input: dict, max_usd: float = MIN_CAP) -> tuple[li
             waited += 5
             try:
                 info = httpx.get(f"{API}/actor-runs/{run_id}", headers=h, timeout=60).json()["data"]
-            except httpx.TransportError:  # includes timeouts; the run is still going, ask again
+            except (httpx.TransportError, KeyError, ValueError):  # timeouts, or a 429/5xx answer without "data": the run is still going, ask again
                 pass
         items = httpx.get(f"{API}/datasets/{info['defaultDatasetId']}/items", params={"clean": "true"}, headers=h, timeout=120).json()
     except Exception:
