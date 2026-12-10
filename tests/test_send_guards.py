@@ -61,46 +61,47 @@ def fake(monkeypatch):
     return rows
 
 
-def _send(fake, db, touches, checkers):
+def _send(fake, db, touches, recheck):
     fake["all"] = touches
-    return send.send_scheduled(db, lambda a: Gmail(), {"id": "m", "address": "a@b.c"}, NOW, SETTINGS, checkers=checkers)
+    return send.send_scheduled(db, lambda a: Gmail(), {"id": "m", "address": "a@b.c"}, NOW, SETTINGS, recheck=recheck)
 
 
 def test_a_parked_touch_is_rechecked_and_a_pass_resets_the_date(fake, monkeypatch):
     monkeypatch.setattr(send, "_email_risk", lambda t: 0)
     db, seen = DB(), []
-    out = _send(fake, db, [touch(1, "a@x.com", "2026-11-30")], [lambda e: seen.append(e) or True])
-    assert out["sent"] == 1 and seen == ["a@x.com"] and {"scheduled_for": "2026-12-09"} in db.updates
+    out = _send(fake, db, [touch(1, "a@x.com", "2026-12-06")], lambda db, lid, e: seen.append((lid, e)) and None)  # parked 3 days
+    assert out["sent"] == 1 and seen == [(1, "a@x.com")] and {"scheduled_for": "2026-12-09"} in db.updates
 
 
-def test_a_failed_recheck_holds_the_touch_as_email_stale(fake, monkeypatch):
+@pytest.mark.parametrize("problem", ["email_stale", "zb_invalid"])
+def test_a_failed_recheck_holds_the_touch_with_its_problem(fake, monkeypatch, problem):
     monkeypatch.setattr(send, "_email_risk", lambda t: 0)
     db = DB()
-    out = _send(fake, db, [touch(1, "a@x.com", "2026-11-30")], [lambda e: True, lambda e: False])  # every checker must pass
-    assert out == {"held": 1} and db.updates[0]["status"] == "held" and db.updates[0]["problems"] == ["email_stale"]
+    out = _send(fake, db, [touch(1, "a@x.com", "2026-11-30")], lambda db, lid, e: problem)
+    assert out == {"held": 1} and db.updates[0] == {"status": "held", "problems": [problem], "approved_at": None}
 
 
 def test_a_checker_error_fails_closed_and_leaves_it_scheduled(fake, monkeypatch):
     monkeypatch.setattr(send, "_email_risk", lambda t: 0)
-    def boom(e):
+    def boom(db, lid, e):
         raise RuntimeError("out of credits")
     db = DB()
-    out = _send(fake, db, [touch(1, "a@x.com", "2026-11-30")], [boom])
+    out = _send(fake, db, [touch(1, "a@x.com", "2026-11-30")], boom)
     assert out == {"recheck_error": 1} and db.updates == []
 
 
 def test_fresh_touches_and_follow_ups_are_never_rechecked(fake, monkeypatch):
     monkeypatch.setattr(send, "_email_risk", lambda t: 0)
-    def never(e):
+    def never(db, lid, e):
         raise AssertionError("re-checked")
     db = DB()
-    out = _send(fake, db, [touch(1, "a@x.com", "2026-12-05"), touch(2, "b@x.com", "2026-11-01", touch_no=2, leads={"status": "sent", "tz": "America/Chicago", "owner_email": "b@x.com", "domain": "x.com"})], [never])
-    assert out["sent"] == 2
+    out = _send(fake, db, [touch(1, "a@x.com", "2026-12-07"), touch(2, "b@x.com", "2026-11-01", touch_no=2, leads={"status": "sent", "tz": "America/Chicago", "owner_email": "b@x.com", "domain": "x.com"})], never)
+    assert out["sent"] == 2  # parked exactly 2 days: not yet re-checked
 
 
 def test_a_risky_host_is_counted(fake, monkeypatch):
     monkeypatch.setattr(send, "_email_risk", lambda t: 2)
-    assert _send(fake, DB(), [touch(1, "a@x.com", "2026-12-08")], [])["risky"] == 1
+    assert _send(fake, DB(), [touch(1, "a@x.com", "2026-12-08")], None)["risky"] == 1
 
 
 def test_schedule_order_puts_google_before_gateway_and_follow_ups_first(fake, monkeypatch):
@@ -116,10 +117,41 @@ def test_schedule_order_puts_google_before_gateway_and_follow_ups_first(fake, mo
     assert db.ids == [5, 3, 2, 1, 4]  # follow-up first, then google, other, then the two risky ones
 
 
-def test_the_recheck_list_is_hunter_then_neverbounce(monkeypatch):
-    class Pool:
-        def __init__(self, keys): pass
-        def verify_email(self, email): return {"verification_status": "valid", "score": 90}
-    monkeypatch.setattr(send, "HunterPool", Pool)
-    monkeypatch.setattr(send, "nb_check", lambda email: {"result": "unknown"})
-    assert [c("a@b.c") for c in send.recheck_checkers(SETTINGS)] == [True, False]  # all() of these fails: the touch is held
+def _recheck(monkeypatch, zb, nb, mode):
+    calls = []
+    monkeypatch.setattr(send, "zb_check", lambda e: {"status": zb, "sub_status": "", "checked_at": "2026-12-09T14:00:00+00:00"})
+    monkeypatch.setattr(send, "nb_check", lambda e: calls.append(e) or {"result": nb})
+    monkeypatch.setattr(send, "setting", lambda key, db=None: {"zb_gate_mode": mode}[key])
+    db = DB()
+    return send.recheck_email(db, 7, "a@x.com"), calls, db
+
+
+@pytest.mark.parametrize("mode", ["shadow", "enforce"])
+@pytest.mark.parametrize("zb", ["invalid", "do_not_mail", "spamtrap", "abuse"])
+def test_a_hard_negative_holds_in_both_modes_without_neverbounce(monkeypatch, mode, zb):
+    problem, calls, db = _recheck(monkeypatch, zb, "valid", mode)
+    assert problem == f"zb_{zb}" and calls == []
+    assert db.updates == [{"zb_status": zb, "zb_sub_status": "", "zb_checked_at": "2026-12-09T14:00:00+00:00"}] and db.ids == [7]
+
+
+@pytest.mark.parametrize("mode,zb,nb,problem", [
+    ("shadow", "catch-all", "valid", None),  # shadow keeps the old NeverBounce rule
+    ("shadow", "valid", "unknown", "email_stale"),
+    ("enforce", "valid", "catchall", None),
+    ("enforce", "valid", "unknown", None),
+    ("enforce", "valid", "invalid", "email_stale"),
+    ("enforce", "catch-all", "valid", "email_stale"),
+    ("enforce", "unknown", "valid", "email_stale"),
+])
+def test_recheck_follows_the_gate_mode(monkeypatch, mode, zb, nb, problem):
+    got, calls, db = _recheck(monkeypatch, zb, nb, mode)
+    assert got == problem and calls == ["a@x.com"] and db.updates[0]["zb_status"] == zb
+
+
+def test_a_recheck_error_propagates(monkeypatch):
+    from gtm.zerobounce import ZeroBounceError
+    def boom(e):
+        raise ZeroBounceError("every key refused")
+    monkeypatch.setattr(send, "zb_check", boom)
+    with pytest.raises(ZeroBounceError):
+        send.recheck_email(DB(), 7, "a@x.com")

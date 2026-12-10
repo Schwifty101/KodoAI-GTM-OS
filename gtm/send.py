@@ -9,15 +9,14 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from gtm.config import Settings, get_settings
 from gtm.db import fetch_all
-from gtm.buyer import MIN_SCORE
 from gtm.gmail import create_draft, draft_thread_id, label_id, label_thread, send_draft, thread_messages
-from gtm.hunter import HunterPool
 from gtm.mailhost import risk
 from gtm.neverbounce import nb_check, nb_passes
 from gtm.replies import run_replies
 from gtm.select import _blocklists, blocked_reason
 from gtm.settings_store import clear_cache, setting
 from gtm.status import Status
+from gtm.zerobounce import zb_check, zb_decision, zb_hard_negative
 
 STOPPED = {Status.REPLIED.value, Status.BOUNCED.value, Status.UNSUBSCRIBED.value, Status.SUPPRESSED.value, Status.BOOKED.value}
 REPLIES_EVERY_MINUTES = 10  # replies are read per mailbox at most this often: one threads.get per sent lead per read
@@ -90,7 +89,7 @@ def _touches(db, mailbox_id: str, status: str, since: str | None = None) -> list
     return fetch_all(q)
 
 
-PARKED_DAYS = 7  # a Touch 1 drafted longer ago than this has its email checked again before sending
+PARKED_DAYS = 2  # a Touch 1 scheduled longer ago than this has its email checked again before sending
 
 
 def _email_risk(t: dict) -> int:
@@ -98,17 +97,17 @@ def _email_risk(t: dict) -> int:
     return risk(email.rsplit("@", 1)[-1] if "@" in email else t["leads"].get("domain"))
 
 
-def recheck_checkers(settings: Settings) -> list:
-    """Every checker must pass for a parked email to send. Each is a function email -> bool; it raises when it cannot answer (the touch then waits)."""
-    pool = HunterPool(settings.hunter_keys)
-
-    def hunter(email: str) -> bool:
-        c = pool.verify_email(email)
-        return c.get("verification_status") == "valid" and (c.get("score") or 0) >= MIN_SCORE
-
-    def neverbounce(email: str) -> bool:
-        return nb_passes(nb_check(email)["result"], email)  # raises on any error or a spent cap, so the touch waits instead of being held
-    return [hunter, neverbounce]
+def recheck_email(db, lead_id, email: str) -> str | None:
+    """A parked email's re-check: None passes, else the problem it is held with. ZeroBounce first (verdict saved on the lead); a hard
+    negative holds as zb_<status> in both modes with no NeverBounce call. Otherwise zb_gate_mode decides: enforce needs zb_decision,
+    shadow keeps the old nb_passes rule. Any error (or a spent cap) raises, so the touch waits instead of being held."""
+    z = zb_check(email)
+    db.table("leads").update({"zb_status": z["status"], "zb_sub_status": z["sub_status"], "zb_checked_at": z["checked_at"]}).eq("id", lead_id).execute()
+    if zb_hard_negative(z["status"]):
+        return "zb_" + z["status"]
+    nb = nb_check(email)["result"]
+    ok = zb_decision(z["status"], nb) if setting("zb_gate_mode", db) == "enforce" else nb_passes(nb, email)
+    return None if ok else "email_stale"
 
 
 def schedule_approved(db, mailbox: dict, now: datetime, settings: Settings, rng: random.Random | None = None, anytime: bool = False) -> int:
@@ -169,9 +168,10 @@ def _apply_label(svc, thread: str, out: Counter) -> None:
         print(f"label failed: {e}")
 
 
-def send_scheduled(db, gmail_for, mailbox: dict, now: datetime, settings: Settings, anytime: bool = False, checkers: list | None = None) -> dict[str, int]:
+def send_scheduled(db, gmail_for, mailbox: dict, now: datetime, settings: Settings, anytime: bool = False, recheck=None) -> dict[str, int]:
     """Send scheduled touches whose send_at has come. Re-checks stop/suppression, claims scheduled -> sending atomically, then drafts and sends the stored text."""
     out: Counter = Counter()
+    recheck = recheck or recheck_email
     suppressed, contacted = _blocklists(db)
     svc = gmail_for(mailbox["address"])
     due = [t for t in _touches(db, mailbox["id"], "scheduled") if datetime.fromisoformat(t["send_at"]) <= now]
@@ -188,15 +188,14 @@ def send_scheduled(db, gmail_for, mailbox: dict, now: datetime, settings: Settin
             out["deferred"] += 1
             continue
         if t["touch_no"] == 1 and t["scheduled_for"] and date.fromisoformat(t["scheduled_for"]) < now.date() - timedelta(days=PARKED_DAYS):  # parked: re-check the address; a pass resets the date
-            checkers = recheck_checkers(settings) if checkers is None else checkers
             try:
-                ok = all(check(lead["owner_email"]) for check in checkers)
+                problem = recheck(db, t["lead_id"], lead["owner_email"])
             except Exception as e:  # out of credits or API trouble: fail closed, the touch stays scheduled
                 print(f"send: email re-check failed for touch {t['id']}: {type(e).__name__}: {e}")
                 out["recheck_error"] += 1
                 continue
-            if not ok:
-                db.table("touches").update({"status": "held", "problems": ["email_stale"], "approved_at": None}).eq("id", t["id"]).eq("status", "scheduled").execute()
+            if problem:
+                db.table("touches").update({"status": "held", "problems": [problem], "approved_at": None}).eq("id", t["id"]).eq("status", "scheduled").execute()
                 out["held"] += 1
                 continue
             db.table("touches").update({"scheduled_for": now.date().isoformat()}).eq("id", t["id"]).execute()

@@ -483,6 +483,12 @@ def _restore_setting():
     send.setting = real
 
 
+@pytest.fixture(autouse=True)
+def _no_real_recheck(monkeypatch):
+    """A touch scheduled days before a test's `now` counts as parked: the re-check must never reach the real ZeroBounce or NeverBounce (tests/test_send_guards.py covers it)."""
+    monkeypatch.setattr("gtm.send.recheck_email", lambda db, lead_id, email: None)
+
+
 @pytest.mark.db
 @pytest.mark.parametrize("messages", [[], [{"payload": {"headers": [{"name": "Subject", "value": "s"}], "mimeType": "text/plain", "body": {}}}]])
 def test_touch_2_without_a_message_id_still_sends_with_only_the_thread_id(world, messages):

@@ -9,6 +9,7 @@ from gtm.scrape import new_batch, place_to_lead
 from gtm.select import _blocklists, run_select, select_decision
 
 VALID = lambda email: {"result": "valid", "flags": [], "checked_at": "2026-12-09T00:00:00+00:00"}  # NeverBounce fake: no network
+ZB_VALID = lambda email: {"status": "valid", "sub_status": "", "checked_at": "2026-12-09T00:00:00+00:00"}  # ZeroBounce fake: no network
 
 HANDOFF = {"text": "Booking is by phone or Instagram DM", "url": "https://glow.com/book", "quote": "call us"}
 SIGNAL = {"text": "Hiring a front desk coordinator", "url": "https://glow.com/careers", "date": "2026-10-28", "quote": "hiring"}
@@ -91,13 +92,13 @@ def test_run_select_marks_selected_suppressed_and_leaves_others_with_a_reason(si
     db.table("suppression").insert({"domain": "glow1.com", "reason": "pytest"}).execute()
     other = db.table("leads").select("id").eq("place_id", "TEST_2").execute().data[0]["id"]
     db.table("touches").insert({"lead_id": other, "touch_no": 1, "status": "sent"}).execute()  # glow2.com already contacted
-    assert run_select(db, lambda s, p: {"reason": "Hiring a coordinator while booking stays on phone and DM."}, bid, nb=VALID) == 2
+    assert run_select(db, lambda s, p: {"reason": "Hiring a coordinator while booking stays on phone and DM."}, bid, nb=VALID, zb=ZB_VALID) == 2
     a, b, c, d = (row(db, i) for i in range(4))
     assert (a["status"], a["select_reason"]) == ("selected", "Hiring a coordinator while booking stays on phone and DM.")
     assert (b["status"], b["reject_reason"]) == ("suppressed", "suppressed")
     assert (c["status"], c["reject_reason"]) == ("signalled", "already_contacted")
     assert d["status"] == "selected"
-    assert run_select(db, lambda s, p: pytest.fail("rejected leads never reach the model"), bid, nb=VALID) == 0  # selected ones are no longer `signalled`
+    assert run_select(db, lambda s, p: pytest.fail("rejected leads never reach the model"), bid, nb=VALID, zb=ZB_VALID) == 0  # selected ones are no longer `signalled`
 
 
 @pytest.mark.db
@@ -115,7 +116,7 @@ def test_reason_falls_back_to_the_observed_evidence_when_the_model_fails(signall
     def boom(s, p):
         raise RuntimeError("down")
 
-    run_select(db, boom, bid, nb=VALID)
+    run_select(db, boom, bid, nb=VALID, zb=ZB_VALID)
     r = row(db, 0)
     assert r["status"] == "selected" and "Hiring a front desk coordinator" in r["select_reason"]
 
@@ -124,7 +125,7 @@ def test_reason_falls_back_to_the_observed_evidence_when_the_model_fails(signall
 def test_lead_without_a_handoff_stays_signalled_with_the_reason_stored(signalled):
     db, bid = signalled
     db.table("leads").update({"signal": {"current_signal": None, "relevant_handoff": None}}).eq("place_id", "TEST_3").execute()
-    run_select(db, lambda s, p: {"reason": "ok"}, bid, nb=VALID)
+    run_select(db, lambda s, p: {"reason": "ok"}, bid, nb=VALID, zb=ZB_VALID)
     d = row(db, 3)
     assert (d["status"], d["reject_reason"]) == ("signalled", "no_handoff")
 
