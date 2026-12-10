@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -6,6 +7,7 @@ import gtm.neverbounce as nbm
 import gtm.select as sel
 from gtm.budget import BudgetExceeded
 from gtm.neverbounce import NeverBounceError, nb_check, neverbounce_passes
+from gtm.zerobounce import ZeroBounceError
 
 
 @pytest.fixture
@@ -112,10 +114,15 @@ def lead(i, **kw):
             "vector": "capacity", "signal_led": False, "signal": SIG, "owner_title": "Owner", **kw}
 
 
-def run(monkeypatch, rows, nb):
+def zb_valid(e):
+    return {"status": "valid", "sub_status": "", "checked_at": "zt"}
+
+
+def run(monkeypatch, rows, nb, zb=zb_valid, mode="shadow"):
     monkeypatch.setattr(sel, "_blocklists", lambda db: (set(), set()))
+    monkeypatch.setattr(sel, "setting", lambda k, db=None: mode)
     db = FakeDB(rows)
-    n = sel.run_select(db, lambda s, p: {"reason": "ok"}, "b", nb=nb)
+    n = sel.run_select(db, lambda s, p: {"reason": "ok"}, "b", nb=nb, zb=zb)
     return n, dict(db.updates)
 
 
@@ -166,3 +173,78 @@ def test_cap_stops_further_checks_but_not_the_pass(monkeypatch):
 def test_a_lead_already_rejected_by_neverbounce_is_not_checked_again(monkeypatch):
     n, up = run(monkeypatch, [lead(1, nb_result="invalid")], lambda e: pytest.fail("no second charge"))
     assert n == 0 and up == {1: {"reject_reason": "nb_invalid"}}
+
+
+# ---- the ZeroBounce step (bounce rate v2) ----
+
+def nb_says(result):
+    return lambda e: {"result": result, "flags": [], "checked_at": "t"}
+
+
+def zb_says(*statuses):
+    answers = dict(zip([f"dana@glow{i}.com" for i in range(1, len(statuses) + 1)], statuses))
+    return lambda e: {"status": answers[e], "sub_status": "s", "checked_at": "zt"}
+
+
+def ago(days):
+    return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+
+
+def test_shadow_keeps_the_old_rule_and_saves_the_zb_verdict(monkeypatch):
+    monkeypatch.setattr(nbm, "mail_host", lambda domain: "google")
+    n, up = run(monkeypatch, [lead(1)], nb_says("valid"), zb_says("catch-all"))
+    assert n == 1 and up[1]["status"] == "selected" and (up[1]["zb_status"], up[1]["zb_sub_status"], up[1]["zb_checked_at"]) == ("catch-all", "s", "zt")
+
+
+@pytest.mark.parametrize("mode", ["shadow", "enforce"])
+def test_a_zb_hard_negative_rejects_in_both_modes(monkeypatch, mode):
+    monkeypatch.setattr(nbm, "mail_host", lambda domain: "google")
+    n, up = run(monkeypatch, [lead(1), lead(2)], nb_says("valid"), zb_says("invalid", "do_not_mail"), mode)
+    assert n == 0 and [up[i]["reject_reason"] for i in (1, 2)] == ["zb_invalid", "zb_do_not_mail"]
+    assert all("status" not in up[i] and up[i]["nb_result"] == "valid" for i in (1, 2))
+
+
+def test_enforce_holds_catch_all_and_unknown_and_trusts_zb_valid(monkeypatch):
+    monkeypatch.setattr(nbm, "mail_host", lambda domain: "gateway")
+    nb = lambda e: {"result": "unknown" if e == "dana@glow3.com" else "catchall", "flags": [], "checked_at": "t"}
+    n, up = run(monkeypatch, [lead(i) for i in range(1, 5)], nb, zb_says("catch-all", "unknown", "valid", "valid"), "enforce")
+    assert [up[i]["reject_reason"] for i in (1, 2)] == ["zb_catch_all", "zb_unknown"]
+    assert n == 2 and up[3]["status"] == up[4]["status"] == "selected"  # NB unknown / catchall behind a gateway no longer blocks
+
+
+def test_enforce_nb_invalid_never_calls_zb(monkeypatch):
+    n, up = run(monkeypatch, [lead(1)], nb_says("invalid"), lambda e: pytest.fail("no ZB call"), "enforce")
+    assert n == 0 and up[1]["reject_reason"] == "nb_invalid"
+
+
+def test_a_fresh_saved_zb_valid_is_reused_and_a_stale_one_rechecked(monkeypatch):
+    calls = []
+    zb = lambda e: calls.append(e) or {"status": "valid", "sub_status": "", "checked_at": "zt"}
+    rows = [lead(1, zb_status="valid", zb_checked_at=ago(1)), lead(2, zb_status="valid", zb_checked_at=ago(3))]
+    n, up = run(monkeypatch, rows, nb_says("valid"), zb, "enforce")
+    assert n == 2 and calls == ["dana@glow2.com"] and up[2]["zb_checked_at"] == "zt"
+
+
+def test_a_saved_zb_hard_negative_is_not_charged_again(monkeypatch):
+    n, up = run(monkeypatch, [lead(1, zb_status="spamtrap", zb_checked_at=ago(30))], nb_says("valid"), lambda e: pytest.fail("no second charge"))
+    assert n == 0 and up[1]["reject_reason"] == "zb_spamtrap"
+
+
+def test_zb_cap_stops_further_checks_and_leads_wait_with_the_nb_answer_saved(monkeypatch):
+    calls = []
+
+    def capped(e):
+        calls.append(e)
+        raise BudgetExceeded("cap", "daily")
+
+    n, up = run(monkeypatch, [lead(1), lead(2)], nb_says("valid"), capped, "enforce")
+    assert n == 0 and len(calls) == 1
+    assert up == {i: {"nb_result": "valid", "nb_flags": [], "nb_checked_at": "t"} for i in (1, 2)}  # no reject_reason, no status
+
+
+def test_every_zb_check_failing_raises(monkeypatch):
+    def down(e):
+        raise ZeroBounceError("down")
+
+    with pytest.raises(RuntimeError, match="ZeroBounce: all 2 checks failed"):
+        run(monkeypatch, [lead(1), lead(2)], nb_says("valid"), down)

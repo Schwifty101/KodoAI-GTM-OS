@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from gtm.budget import BudgetExceeded
 from gtm.db import fetch_all
@@ -13,6 +13,7 @@ from gtm.settings_store import setting
 from gtm.signals import VECTORS
 from gtm.costs import spend_context
 from gtm.status import Status
+from gtm.zerobounce import ZeroBounceError, zb_check, zb_decision, zb_hard_negative
 
 REASON_SYSTEM = (
     "Write one plain sentence (at most 25 words) saying why this med spa is worth emailing, using only the facts given. "
@@ -103,13 +104,22 @@ def _blocklists(db, today: date | None = None) -> tuple[set[str], set[str]]:
     return sup, contacted
 
 
-def run_select(db, llm, batch_id: str, nb=nb_check) -> int:
-    """A lead the rules pick gets one NeverBounce check and is selected only when nb_passes says so (valid, or catchall off a filter host).
-    A saved valid or catchall answer is reused, not paid for again. invalid and disposable stay signalled for good (reject_reason nb_<result>);
-    a catchall behind a filter, unknown, any error or a spent daily cap leave it signalled, and the paid ones are asked again only when unknown or failed."""
+def _zb_fresh(lead: dict) -> bool:
+    """A saved ZeroBounce answer worth reusing: a hard negative for good, a valid one for 2 days."""
+    status, at = lead.get("zb_status"), lead.get("zb_checked_at")
+    return zb_hard_negative(status) or (status == "valid" and bool(at) and datetime.fromisoformat(at) > datetime.now(timezone.utc) - timedelta(days=2))
+
+
+def run_select(db, llm, batch_id: str, nb=nb_check, zb=zb_check) -> int:
+    """A lead the rules pick gets one NeverBounce check, then one ZeroBounce check. A saved NB valid/catchall is reused; NB invalid and
+    disposable stay signalled for good (reject_reason nb_<result>) and never reach ZeroBounce. A saved ZB valid under 2 days old or a saved
+    ZB hard negative is reused. A ZB hard negative rejects in both modes (zb_<status>); otherwise zb_gate_mode shadow keeps the nb_passes
+    rule and enforce needs zb_decision (held as zb_catch_all, zb_unknown, zb_missing). A ZB error or spent cap leaves the lead signalled
+    with its NB answer saved; errors, caps and NB/ZB unknowns are asked again on the next select."""
     rows = db.table("leads").select("*").eq("batch_id", batch_id).eq("status", Status.SIGNALLED.value).execute().data
     suppressed, contacted = _blocklists(db)
     selected, nb_stop, nb_errors, nb_ok = 0, False, [], 0
+    zb_stop, zb_errors, zb_ok, mode = False, [], 0, setting("zb_gate_mode", db)
     for lead in rows:
         ok, code = select_decision(lead, suppressed, contacted)
         if ok:
@@ -132,8 +142,34 @@ def run_select(db, llm, batch_id: str, nb=nb_check) -> int:
                     continue
             nb_ok += 1
             record = {"nb_result": checked["result"], "nb_flags": checked["flags"], "nb_checked_at": checked["checked_at"]}
-            if not nb_passes(checked["result"], lead["owner_email"]):
+            if checked["result"] in NB_REJECT:  # decided by NeverBounce alone: no ZeroBounce charge
                 db.table("leads").update({**record, "reject_reason": f"nb_{checked['result']}"}).eq("id", lead["id"]).execute()
+                continue
+            zb_status = lead["zb_status"] if _zb_fresh(lead) else None  # saved: no second charge
+            if zb_status is None:
+                z = None
+                if not zb_stop:
+                    try:
+                        with spend_context(batch_id=batch_id, lead_id=lead["id"]):
+                            z = zb(lead["owner_email"])
+                    except BudgetExceeded:
+                        zb_stop = True  # the daily cap: the rest wait for the next select
+                    except ZeroBounceError as e:
+                        zb_errors.append(str(e))
+                if z is None:  # the lead waits, but the paid NeverBounce answer is kept
+                    db.table("leads").update(record).eq("id", lead["id"]).execute()
+                    continue
+                zb_status, record = z["status"], {**record, "zb_status": z["status"], "zb_sub_status": z["sub_status"], "zb_checked_at": z["checked_at"]}
+            zb_ok += 1
+            zb_reason = "zb_" + zb_status.replace("-", "_") if zb_status else "zb_missing"
+            if zb_hard_negative(zb_status):
+                reject = zb_reason
+            elif mode == "enforce":
+                reject = None if zb_decision(zb_status, checked["result"]) else zb_reason
+            else:
+                reject = None if nb_passes(checked["result"], lead["owner_email"]) else f"nb_{checked['result']}"
+            if reject:
+                db.table("leads").update({**record, "reject_reason": reject}).eq("id", lead["id"]).execute()
                 continue
             with spend_context(batch_id=batch_id, lead_id=lead["id"]):
                 reason = _reason(llm, lead, code)
@@ -146,6 +182,10 @@ def run_select(db, llm, batch_id: str, nb=nb_check) -> int:
         db.table("leads").update(patch).eq("id", lead["id"]).execute()
     if nb_errors and not nb_ok:  # every check failed (no key, an outage): fail the job so autopilot shows "errors" and retries, instead of finishing "done" with nothing selected
         raise RuntimeError(f"NeverBounce: all {len(nb_errors)} checks failed, nothing was selected (first error: {nb_errors[0]})")
+    if zb_errors and not zb_ok:
+        raise RuntimeError(f"ZeroBounce: all {len(zb_errors)} checks failed, nothing was selected (first error: {zb_errors[0]})")
+    if zb_errors:
+        print(f"select: {len(zb_errors)} ZeroBounce checks failed, those leads wait for the next select (first error: {zb_errors[0]})", file=sys.stderr)
     if nb_errors:
         print(f"select: {len(nb_errors)} NeverBounce checks failed, those leads wait for the next select (first error: {nb_errors[0]})", file=sys.stderr)
     return selected
