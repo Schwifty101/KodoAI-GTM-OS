@@ -29,6 +29,7 @@ POS_CUE = re.compile(r"\btell me more\b|\bsounds (?:good|interesting)\b|\b(?:i|w
 # Deferral cues keep a positive from being decided locally.
 DEFER_CUE = re.compile(r"\b(?:not right now|maybe|not sure|next|\blater|circle back|reach out|check back|for now|at this time|at the moment|this year|in \d+ (?:days?|weeks?|months?)"
                        r"|spring|summer|fall|autumn|winter|january|february|march|april|may|june|july|august|september|october|november|december)\b", re.I)
+POLICY_BLOCK = re.compile(r"(?<![\d.])5\.7\.1(?![\d.]*\d)")  # SMTP 5.7.1: the recipient's server refused us by policy (not 5.7.10, not 5.1.1)
 FREE_MAIL = {"gmail.com", "googlemail.com", "yahoo.com", "outlook.com", "hotmail.com", "live.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com"}
 
 
@@ -78,7 +79,11 @@ def _address(frm: str) -> str:
     return m.group(0).lower() if m else ""
 
 
-def apply_reply(db, lead_id: str, kind: str, sender: str | None = None) -> None:
+def is_policy_block(text: str) -> bool:
+    return bool(POLICY_BLOCK.search(text or ""))
+
+
+def apply_reply(db, lead_id: str, kind: str, sender: str | None = None, policy: bool = False) -> None:
     if kind == "auto_reply":
         return  # an out-of-office is not an answer: the sequence carries on
     lead = db.table("leads").select("owner_email,domain").eq("id", lead_id).execute().data[0]
@@ -94,8 +99,12 @@ def apply_reply(db, lead_id: str, kind: str, sender: str | None = None) -> None:
         if lead["domain"] and lead["domain"] not in FREE_MAIL:  # the business's own domain, never a shared mail provider
             rows.append({"domain": lead["domain"], "reason": reason})
         db.table("suppression").insert(rows).execute()
-    elif kind == "bounce" and lead["owner_email"]:
-        db.table("suppression").insert({"email": lead["owner_email"], "reason": "bounce"}).execute()
+    elif kind == "bounce":
+        print(f"bounce ({'policy' if policy else 'address'}) lead {lead_id}")
+        if lead["owner_email"]:
+            db.table("suppression").insert({"email": lead["owner_email"], "reason": "bounce"}).execute()
+        if policy and lead["domain"] and lead["domain"] not in FREE_MAIL:  # the whole company's server refuses us: block the domain for good
+            db.table("suppression").insert({"domain": lead["domain"], "reason": "policy-block"}).execute()
 
 
 def _classify_for(m: dict, llm, lead_id: str) -> str:
@@ -119,13 +128,19 @@ def run_replies(db, gmail_for, llm, thread_messages=thread_messages, recent_boun
             ranked = sorted(((_classify_for(m, llm, lead_id), m) for m in inbound), key=lambda km: PRIORITY[km[0]])  # stable: bounce, opt-out, then a real reply, then auto-reply
             kind, m = ranked[0]
             counts[kind] += 1
-            apply_reply(db, lead_id, kind, _address(m["from"]))
+            policy = kind == "bounce" and is_policy_block(f"{m.get('subject', '')}\n{m.get('body', '')}")
+            if policy:
+                counts["policy_block"] += 1
+            apply_reply(db, lead_id, kind, _address(m["from"]), policy=policy)
             if kind != "auto_reply":
                 active.pop(lead_id)
         for b in recent_bounces(svc):
             for lead_id, lead in list(active.items()):
                 if lead["owner_email"] and lead["owner_email"].lower() in b["body"].lower():
-                    apply_reply(db, lead_id, "bounce")
+                    policy = is_policy_block(b["body"])
+                    apply_reply(db, lead_id, "bounce", policy=policy)
                     counts["bounce"] += 1
+                    if policy:
+                        counts["policy_block"] += 1
                     active.pop(lead_id)
     return dict(counts)
