@@ -16,6 +16,8 @@ DEFAULTS: dict[str, bool | int | float | str | dict | list] = {
     "cap_apify_usd_day": 2.0, "cap_serper_queries_day": 700, "cap_gemini_usd_day": 5.0,
     "cap_hunter_credits_day": 100, "cap_prospeo_credits_day": 20, "cap_harvest_usd_day": 0.5,
     "cap_neverbounce_day": 200,  # one check per lead about to be selected
+    "cap_zerobounce_day": 300,  # select plus the send re-check
+    "zb_gate_mode": "shadow",  # shadow (log the verdict, old rule) | enforce (ZeroBounce valid required)
     "cap_serper_maps_credits_day": 300,  # about 100 Maps calls of 3 credits
     "scrape_provider": "apify",  # apify | serper
     # metro walk (set from docs/spikes/tile_tuning.md); walk_queries is ordered, comma separated
@@ -62,6 +64,8 @@ def _ok(key: str, v: Any) -> bool:
         return isinstance(v, list) and all(isinstance(x, str) for x in v)
     if key == "scrape_provider":
         return v in ("apify", "serper")
+    if key == "zb_gate_mode":
+        return v in ("shadow", "enforce")
     return isinstance(v, type(d))
 
 
