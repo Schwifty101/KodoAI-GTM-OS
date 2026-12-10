@@ -31,6 +31,7 @@ class Settings:
     prospeo_api_key: str = ""
     neverbounce_api_key: str = ""  # env NEVERBOUNCE_API_KEY (gtm/neverbounce.py)
     icypeas_api_key: str = ""  # optional; scripts/email_pilot.py only
+    zerobounce_keys: tuple = ()  # env ZEROBOUNCE_API_KEY, _2 ...; scripts/bounce_bakeoff.py
     anymail_api_key: str = ""  # optional; scripts/email_pilot.py only
     google_maps_api_key: str = ""  # env GOOGLE_MAPS_API_KEY (scripts/verify_tiles.py only)
     google_oauth_client_file: str = ""
@@ -71,6 +72,7 @@ class Settings:
             prospeo_api_key=s("PROSPEO_API_KEY"),
             neverbounce_api_key=s("NEVERBOUNCE_API_KEY"),
             icypeas_api_key=s("ICYPEAS_API_KEY"),
+            zerobounce_keys=tuple(_keys(env, "ZEROBOUNCE_API_KEY")),
             anymail_api_key=s("ANYMAIL_API_KEY"),
             google_maps_api_key=s("GOOGLE_MAPS_API_KEY"),
             google_oauth_client_file=s("GOOGLE_OAUTH_CLIENT_FILE"),
