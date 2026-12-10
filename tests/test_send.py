@@ -99,6 +99,56 @@ def test_should_pause(sent, bounced, complaints, expected):
     assert should_pause(sent, bounced, complaints, rate=0.03, min_sends=50, min_bounces=3) is expected
 
 
+class _PauseDb:
+    """Records the mailbox update _auto_pause writes."""
+    updated = None
+
+    def table(self, name):
+        return self
+
+    def update(self, row):
+        self.updated = row
+        return self
+
+    def eq(self, *a):
+        return self
+
+    def execute(self):
+        return self
+
+
+def _sent(n, touch_no=1, bounced=0, start=0):
+    """n sent touches, newest first by sent_at; the first `bounced` of them have a bounced lead."""
+    return [{"lead_id": f"L{start + i}", "touch_no": touch_no, "sent_at": f"2026-11-09T{23 - i // 60:02d}:{59 - i % 60:02d}:00+00:00",
+             "leads": {"status": "bounced" if i < bounced else "sent"}} for i in range(n)]
+
+
+def _pause(monkeypatch, touches):
+    import gtm.send as send
+    monkeypatch.setattr(send, "_touches", lambda db, mid, status, since=None: touches)
+    db = _PauseDb()
+    s = Settings.from_env({"PAUSE_BOUNCE_RATE": "0.03", "PAUSE_MIN_SENDS": "30", "PAUSE_MIN_BOUNCES": "3"})
+    return send._auto_pause(db, {"id": "mb"}, NOW, s), db.updated
+
+
+def test_auto_pause_at_3_of_the_last_30_first_emails(monkeypatch):
+    paused, row = _pause(monkeypatch, _sent(30, bounced=3))
+    assert paused and row["paused"] is True and row["paused_reason"] == "3 of the last 30 first emails bounced"
+
+
+def test_auto_pause_ignores_follow_ups(monkeypatch):
+    # 3 bounced of 30 first emails pauses even with 200 clean follow-ups beside them
+    assert _pause(monkeypatch, _sent(30, bounced=3) + _sent(200, touch_no=2, start=1000))[0]
+    # follow-ups do not count toward the 30: 20 first emails + 100 follow-ups is too few to judge
+    assert not _pause(monkeypatch, _sent(20, bounced=3) + _sent(100, touch_no=3, start=1000))[0]
+
+
+def test_auto_pause_counts_only_the_latest_30_first_emails(monkeypatch):
+    clean_new = _sent(30)
+    old_bounced = [dict(t, lead_id=f"O{i}", sent_at=f"2026-11-08T12:{i:02d}:00+00:00", leads={"status": "bounced"}) for i, t in enumerate(_sent(5))]
+    assert not _pause(monkeypatch, old_bounced + clean_new)[0]  # input order must not matter: the newest 30 are clean
+
+
 @pytest.mark.parametrize("utc,tz,ok", [
     (datetime(2026, 11, 10, 14, 0, tzinfo=timezone.utc), "America/Chicago", True),      # Tue 08:00 local
     (datetime(2026, 11, 14, 14, 0, tzinfo=timezone.utc), "America/Chicago", False),     # Saturday

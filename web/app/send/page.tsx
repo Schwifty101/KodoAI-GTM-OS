@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useRequireSession } from "@/lib/useRequireSession";
 import { approveTouches, checkDrafts, clearPause, draftFollowups, markFailed, markSent, pauseSending, saveDraftEdit, skipTouch, startSending, unapproveTouches } from "@/lib/actions";
 import { fetchAll } from "@/lib/fetchAll";
-import { batchKey, batchLabel, bounceLine, countsLine, plural, sameBatch, sendGroups, sendingBanner, sortedBatchNos } from "@/lib/batchGroups";
+import { batchKey, batchLabel, bounceLine, countsLine, firstBounceLine, plural, sameBatch, sendGroups, sendingBanner, sortedBatchNos } from "@/lib/batchGroups";
 import { humanize } from "@/lib/labels";
 import type { Mailbox, Touch } from "@/lib/types";
 import { Card } from "@/components/ui/Card";
@@ -71,6 +71,8 @@ export default function Send() {
   const sentTodayList = sent.filter((t) => mine(t) && day(t.sent_at) === today);
   const wk = sent.filter((t) => mine(t) && ago(t.sent_at) < 7);
   const bounced = wk.filter((t) => t.leads.status === "bounced").length;
+  const wkFirst = wk.filter((t) => t.touch_no === 1);
+  const bouncedFirst = wkFirst.filter((t) => t.leads.status === "bounced").length;
   const stuck = open.filter((t) => t.status === "sending");
   const first = open.filter((t) => t.touch_no === 1 && t.status !== "sending");
   const follow = open.filter((t) => t.touch_no > 1 && t.status !== "sending");
@@ -191,7 +193,8 @@ export default function Send() {
           <p>
             Mailbox: {mb.address}. {allowance === null ? "Today's allowance is not worked out yet. It is set when sending runs." : `Today's allowance is ${plural(allowance, "email")}.`} {plural(sentTodayList.length, "email")} sent today.
           </p>
-          <p>{bounceLine(bounced, wk.length)} Sending pauses by itself at 3% bounced over 20 sends in 7 days.</p>
+          <p>{bounceLine(bounced, wk.length)} {firstBounceLine(bouncedFirst, wkFirst.length)}</p>
+          <p>Sending pauses by itself when 3 or more of the last 30 first emails bounced (and more than 3%).</p>
           <p className="muted">Emails go out Monday to Friday, 7:00 to 11:00 in each lead&apos;s local time, a few minutes apart.</p>
         </Card>
       )}

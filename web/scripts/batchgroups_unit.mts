@@ -2,7 +2,7 @@
 // Run: cd web && npx tsx scripts/batchgroups_unit.mts
 import assert from "node:assert/strict";
 import {
-  batchKey, batchLabel, bounceLine, countsLine, defaultBatchKey, draftCounts, plural, redraftScope, sameBatch, sendGroups, sendingBanner, sortedBatchNos,
+  batchKey, batchLabel, bounceLine, countsLine, firstBounceLine, defaultBatchKey, draftCounts, plural, redraftScope, sameBatch, sendGroups, sendingBanner, sortedBatchNos,
 } from "../lib/batchGroups";
 import { laneWord, touchBadge, vectorWord } from "../components/messages/words";
 import { replyCounts } from "../lib/replies";
@@ -89,6 +89,10 @@ assert.equal(bounceLine(0, 0), "No emails went out in the last 7 days.", "nothin
 assert.equal(bounceLine(0, 31), "31 emails went out in the last 7 days. None bounced.", "none bounced");
 assert.equal(bounceLine(1, 31), "31 emails went out in the last 7 days. 1 bounced (3%).", "one bounced, rounded percent");
 assert.equal(bounceLine(1, 1), "1 email went out in the last 7 days. 1 bounced (100%).", "singular email");
+// firstBounceLine: Touch 1 only, the rate the pause judges
+assert.equal(firstBounceLine(0, 0), "First emails: none went out.", "no first emails");
+assert.equal(firstBounceLine(0, 25), "First emails: 25 went out, none bounced.", "first emails, none bounced");
+assert.equal(firstBounceLine(1, 25), "First emails: 25 went out, 1 bounced (4%).", "first emails, one bounced");
 
 // words
 assert.deepEqual(touchBadge("drafted"), { kind: "wait", word: "Ready to review" });

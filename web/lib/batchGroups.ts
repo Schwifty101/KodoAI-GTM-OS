@@ -79,3 +79,9 @@ export function bounceLine(bounced: number, sent: number): string {
   const out = `${sent} email${sent === 1 ? "" : "s"} went out in the last 7 days.`;
   return bounced === 0 ? `${out} None bounced.` : `${out} ${bounced} bounced (${Math.round((100 * bounced) / sent)}%).`;
 }
+
+/** The same for first emails (Touch 1) only: the rate the auto-pause judges. */
+export function firstBounceLine(bounced: number, sent: number): string {
+  if (sent === 0) return "First emails: none went out.";
+  return `First emails: ${sent} went out, ${bounced === 0 ? "none bounced" : `${bounced} bounced (${Math.round((100 * bounced) / sent)}%)`}.`;
+}
