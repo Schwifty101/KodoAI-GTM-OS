@@ -2,7 +2,7 @@ import pytest
 
 from support import purge_test_suppression
 from gtm.db import get_db
-from gtm.replies import apply_reply, classify_reply, local_kind, new_text, run_replies
+from gtm.replies import apply_reply, classify_reply, is_policy_block, local_kind, new_text, run_replies
 from gtm.scrape import new_batch, place_to_lead
 
 
@@ -305,3 +305,64 @@ def test_a_later_positive_in_the_thread_beats_an_earlier_negative(world):
     out = run_replies(db, lambda addr: object(), lambda s, p: pytest.fail("local"), thread_messages=lambda svc, tid: threads[tid], recent_bounces=lambda svc: [], mailbox_id=mb["id"])
     assert out == {"positive": 1} and state(db, leads[0])[0] == "replied"
     assert db.table("suppression").select("id").eq("reason", "not-interested").in_("email", ["dana@glow0.com"]).execute().data == []
+
+
+POLICY_550 = "dana@glow0.com\n550 5.7.1 The user or domain that you are sending to (or from) has a policy that prohibited the mail that you sent"
+POLICY_DSN = "Reporting-MTA: dns; googlemail.com\nFinal-Recipient: rfc822; dana@glow0.com\nAction: failed\nStatus: 5.7.1"
+ADDRESS_550 = "Address not found\nYour message wasn't delivered to dana@glow0.com because the address couldn't be found.\n550 5.1.1 The email account that you tried to reach does not exist."
+DAEMON = "Mail Delivery Subsystem <mailer-daemon@googlemail.com>"
+
+
+@pytest.mark.parametrize("text,want", [(POLICY_550, True), (POLICY_DSN, True), (ADDRESS_550, False), ("550 5.7.10 relay denied", False), ("Status: 5.7.12", False), ("Received: from [10.5.7.1] by mx", False), ("host 5.7.1.20 said 550 5.1.1", False), ("refused (5.7.1).", True)])
+def test_is_policy_block(text, want):
+    assert is_policy_block(text) is want
+
+
+def _policy_rows(db):
+    return db.table("suppression").select("domain").eq("reason", "policy-block").in_("domain", ["glow0.com", "glow1.com", "glow2.com", "gmail.com"]).execute().data
+
+
+@pytest.fixture
+def pworld(world):
+    yield world
+    world[0].table("suppression").delete().eq("reason", "policy-block").in_("domain", ["glow0.com", "glow1.com", "glow2.com"]).execute()
+
+
+def _bounce_run(db, mb, body, threads=None):
+    own = msg("Hi", frm="Soban <pytest-rep@example.com>")
+    threads = threads or {"thread-0": [own], "thread-1": [own], "thread-2": [own]}
+    bounces = [{"from": DAEMON, "subject": "Delivery Status Notification (Failure)", "headers": {}, "body": body}] if body else []
+    return run_replies(db, lambda addr: object(), lambda s, p: {"kind": "other"}, thread_messages=lambda svc, tid: threads[tid], recent_bounces=lambda svc: bounces, mailbox_id=mb["id"])
+
+
+@pytest.mark.db
+def test_policy_bounce_suppresses_the_address_and_the_domain(pworld):
+    db, leads, mb = pworld
+    assert _bounce_run(db, mb, POLICY_550) == {"bounce": 1, "policy_block": 1}
+    assert state(db, leads[0])[0] == "bounced"
+    assert [r["email"] for r in db.table("suppression").select("email").eq("reason", "bounce").eq("email", "dana@glow0.com").execute().data] == ["dana@glow0.com"]
+    assert [r["domain"] for r in _policy_rows(db)] == ["glow0.com"]
+
+
+@pytest.mark.db
+def test_address_bounce_writes_no_domain_row(pworld):
+    db, leads, mb = pworld
+    assert _bounce_run(db, mb, ADDRESS_550) == {"bounce": 1}
+    assert state(db, leads[0])[0] == "bounced" and _policy_rows(db) == []
+
+
+@pytest.mark.db
+def test_policy_bounce_never_suppresses_a_free_mail_domain(pworld):
+    db, leads, _ = pworld
+    db.table("leads").update({"domain": "gmail.com", "owner_email": "dana@gmail.com"}).eq("id", leads[0]["id"]).execute()
+    apply_reply(db, leads[0]["id"], "bounce", policy=True)
+    assert _policy_rows(db) == []
+
+
+@pytest.mark.db
+def test_in_thread_policy_bounce_is_detected(pworld):
+    db, leads, mb = pworld
+    own = msg("Hi", frm="Soban <pytest-rep@example.com>")
+    threads = {"thread-0": [own, msg(POLICY_DSN, subject="Delivery Status Notification (Failure)", frm=DAEMON)], "thread-1": [own], "thread-2": [own]}
+    assert _bounce_run(db, mb, None, threads) == {"bounce": 1, "policy_block": 1}
+    assert [r["domain"] for r in _policy_rows(db)] == ["glow0.com"]

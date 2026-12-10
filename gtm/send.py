@@ -23,6 +23,7 @@ STOPPED = {Status.REPLIED.value, Status.BOUNCED.value, Status.UNSUBSCRIBED.value
 REPLIES_EVERY_MINUTES = 10  # replies are read per mailbox at most this often: one threads.get per sent lead per read
 STALE_MINUTES = 15  # a scheduled touch this far overdue (pause, outage, overnight) is re-spread instead of sent in a burst
 WINDOW_DAYS = 7  # bounce rate is judged over the last week of sends
+FIRST_EMAIL_WINDOW = 30  # the pause judges only the latest this-many sent first emails (Touch 1); follow-ups go to an address that already took mail
 SEND_START, SEND_END = 7, 11  # local hours, Mon-Fri: the owner chose a morning window on 2026-12-01 (spec 2026-12-01-cold-email-label-and-morning-send-design, section "Why"); a lead with no tz uses Chicago
 GAP_MINUTES = (2, 5)  # random gap between consecutive planned sends of one mailbox
 
@@ -236,13 +237,13 @@ def _day(ts: str | None) -> str:
 
 
 def _auto_pause(db, mailbox: dict, now: datetime, s: Settings) -> bool:
-    """Pause the mailbox when the bounce rate over the last week of sends is too high."""
+    """Pause the mailbox when too many of its latest first emails (inside the last week of sends) bounced."""
     since = max((now.date() - timedelta(days=WINDOW_DAYS)).isoformat(), mailbox.get("ramp_from") or "")  # clearing a pause sets ramp_from: the old bounces must not re-pause it
-    recent = _touches(db, mailbox["id"], "sent", since)
-    bounced = len({t["lead_id"] for t in recent if t["leads"]["status"] == Status.BOUNCED.value})
-    if not should_pause(len(recent), bounced, 0, rate=s.pause_bounce_rate, min_sends=s.pause_min_sends, min_bounces=s.pause_min_bounces):
+    firsts = sorted((t for t in _touches(db, mailbox["id"], "sent", since) if t["touch_no"] == 1), key=lambda t: t["sent_at"] or "", reverse=True)[:FIRST_EMAIL_WINDOW]
+    bounced = sum(t["leads"]["status"] == Status.BOUNCED.value for t in firsts)
+    if not should_pause(len(firsts), bounced, 0, rate=s.pause_bounce_rate, min_sends=s.pause_min_sends, min_bounces=s.pause_min_bounces):
         return False
-    db.table("mailboxes").update({"paused": True, "paused_reason": f"bounce rate {bounced}/{len(recent)} sends in {WINDOW_DAYS} days"}).eq("id", mailbox["id"]).execute()
+    db.table("mailboxes").update({"paused": True, "paused_reason": f"{bounced} of the last {len(firsts)} first emails bounced"}).eq("id", mailbox["id"]).execute()
     return True
 
 

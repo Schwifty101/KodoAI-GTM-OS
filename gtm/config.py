@@ -40,7 +40,7 @@ class Settings:
     ramp_start: int = 20
     ramp_step: int = 3
     pause_bounce_rate: float = 0.03
-    pause_min_sends: int = 50
+    pause_min_sends: int = 30  # first emails (Touch 1) in the pause window, see FIRST_EMAIL_WINDOW in gtm/send.py
     pause_min_bounces: int = 3  # a rate alone never pauses: one or two bounces in a small week are noise
     # 0 = not set. Task 11 reads MedSpa/ for the real value and refuses to run on 0.
     signal_max_age_days: int = 0
