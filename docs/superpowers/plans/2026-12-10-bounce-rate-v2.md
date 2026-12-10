@@ -1,0 +1,30 @@
+# Bounce rate v2 plan (2026-12-10)
+
+Spec (binding): `docs/superpowers/specs/2026-12-10-bounce-rate-v2-design.md`. Read it and `CLAUDE.md` (Sending, Rules) first. Migration 0023 is APPLIED (leads.zb_status, zb_sub_status, zb_checked_at). Do not touch the database schema.
+
+## Global constraints
+- Rules: Supabase only DB; `gtm/config.py` is the only env reader; every paid call writes a `cost_log` row (`log_cost`); never print keys; tests marked `db` hit the real project (use `TEST_` rows, one pytest process at a time via `mkdir /tmp/gtm-pytest.lock`); no real sending; never run `send --confirm`, `recontact --confirm`, or anything with `--confirm` on the real database. Run the fast suite with `uv run pytest -q -m "not db"`; run only the db tests for files you touch.
+- Ponytail: smallest change that works, reuse `gtm/neverbounce.py`, `gtm/send.py`, `gtm/select.py` patterns. No new dependencies.
+- Commit style: conventional, end with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
+- Ruling (controller): mode setting `zb_gate_mode` ('shadow' default | 'enforce'). ZeroBounce hard negatives (`invalid`, `abuse`, `spamtrap`, `do_not_mail`) block in BOTH modes. Everything else (how `valid`/`catch-all`/`unknown` and NeverBounce `unknown`/`catchall` decide) follows the OLD rule in shadow mode (only the verdict is logged), and the NEW rule in enforce mode.
+- NEW rule (enforce): pass iff ZeroBounce status is `valid` AND NeverBounce is not `invalid`/`disposable`. ZeroBounce `catch-all`, `unknown` and a missing verdict are held (not selected / not sent). NeverBounce `unknown` and `catchall` no longer block.
+- ZeroBounce facts (from its docs): `GET https://api-us.zerobounce.net/v2/validate?api_key=&email=`; answer fields `status` (valid, invalid, catch-all, unknown, spamtrap, abuse, do_not_mail), `sub_status`; unknown results are not charged; no credit endpoint is documented in the docs we read but `GET https://api-us.zerobounce.net/v2/getcredits?api_key=` works (`{"Credits":"2000"}`). Keys: `get_settings().zerobounce_keys` (tuple, key 1 has the credits; rotate to the next key on a 200-with-error or credit error).
+
+## Shared interface (Parent A creates it in Task 1; Parent B codes against it with fakes)
+`gtm/zerobounce.py`:
+- `class ZeroBounceError(RuntimeError)` (never carries a key).
+- `zb_check(email: str, http=None, keys: list[str] | None = None) -> {"status": str, "sub_status": str, "checked_at": iso}`; budget bucket `zerobounce` (setting `cap_zerobounce_day`, default 300), 1 `log_cost("zerobounce", 1, None, note=...)` per answered call, raises `ZeroBounceError` on any failure.
+- `zb_hard_negative(status) -> bool` (invalid, abuse, spamtrap, do_not_mail).
+- `zb_decision(zb_status: str | None, nb_result: str | None) -> bool` the NEW rule (pure).
+
+## Parent A: gating (Tasks 1-3), files: `gtm/zerobounce.py` (new), `gtm/settings_store.py`, `gtm/budget.py`, `gtm/select.py`, `gtm/send.py` (recheck functions ONLY), `gtm/neverbounce.py`, tests
+1. ZeroBounce client, settings (`cap_zerobounce_day` default 300 with the same plumbing as `cap_neverbounce_day`, `zb_gate_mode` default 'shadow' accepting only 'shadow'/'enforce'), budget bucket, tests with fake http (no network).
+2. `run_select`: after the NeverBounce step, run `zb_check` per candidate, save `zb_status`, `zb_sub_status`, `zb_checked_at` on the lead, apply the mode rule above (hard negatives block always, reject_reason like `zb_invalid`, `zb_do_not_mail`...; enforce: held reasons `zb_catch_all`, `zb_unknown`, `zb_missing`). Reuse a saved ZeroBounce `valid` verdict younger than 2 days; re-check otherwise. An API error on every check raises like the NeverBounce path does. Existing NeverBounce tests must still pass; add tests for both modes.
+3. Send-time re-check: parked limit `PARKED_DAYS` 7 -> 2; `recheck_checkers` = ZeroBounce (and NeverBounce veto only for invalid/disposable); Hunter is removed from the re-check (it already ran at enrich); hard negatives hold as `email_stale`-style reason `zb_invalid` in both modes, other non-valid follows the mode; API error or spent cap leaves the touch scheduled as today. Update tests in `tests/test_send_guards.py`.
+
+## Parent B: measure and protect (Tasks 4-5), files: `gtm/replies.py` (+ bounce parsing helpers), `gtm/send.py` (`_auto_pause`, `should_pause` ONLY), `gtm/config.py`, `web/app/send/page.tsx`, `web/lib/batchGroups.ts` (+ unit script), `web/lib/metrics*.ts` if needed, tests
+4. Bounce classification: read how bounces are detected (`recent_bounces`, replies pass). Classify a bounce notice with status `5.7.1` (policy block) as a policy block: mark the touch outcome `bounce` as today, but ALSO write a `suppression` row `reason='policy-block'` for the DOMAIN (`domain` column; check `_blocklists` in `gtm/select.py` and the draft blocklists honour suppression by domain, and that no other code lifts `policy-block`); log the bounce kind so metrics can split policy vs address bounces. Tests with sample notices (text of the real Kalologie notice: "550 5.7.1 The user or domain that you are sending to (or from) has a policy that prohibited the mail that you sent", `Status: 5.7.1`).
+5. Pause and Send page: `_auto_pause` counts the last 30 sent FIRST emails (touch_no 1) of the mailbox (inside the existing since/ramp_from window) and pauses when bounced >= `pause_min_bounces` (3) and bounced/len > `pause_bounce_rate` (0.03) with `min_sends` = 30 for first emails; keep `should_pause` and the complaint rule; reason text says first emails. Send page: show first-email bounce rate separately from the all-email rate (`bounceLine` in `web/lib/batchGroups.ts` + its unit check under `web/scripts/`), and fix the text "pauses by itself at 3% bounced over 20 sends in 7 days" to the real rule. Update CLAUDE.md Sending section lines about the pause rule. Run `cd web && npx tsc --noEmit` and the relevant `web/scripts/*_unit.mts`.
+
+## Merge order and verification (controller)
+Merge A then B into main with `--no-ff`; resolve `gtm/send.py` (different functions) by hand; run `uv run pytest -q -m "not db"`, the touched db tests one at a time, web type check; then deploy.
