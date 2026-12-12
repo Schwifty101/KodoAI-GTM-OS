@@ -281,6 +281,15 @@ def test_run_draft_skips_a_lead_outside_the_test_vector(world, capsys, vector):
 
 
 @pytest.mark.db
+def test_run_draft_skips_a_lead_that_already_has_a_touch1(world, capsys):
+    db, bid, mbs = world
+    db.table("touches").insert({"lead_id": lead_row(db, 0)["id"], "touch_no": 1, "status": "sent", "subject": "s", "body": "b"}).execute()
+    assert run_draft(db, bid, date(2026, 11, 10), only_mailboxes=MAILBOXES(mbs)) == 1  # the other approved lead is still drafted
+    assert "already has a Touch 1" in capsys.readouterr().err
+    assert (lead_row(db, 0)["status"], lead_row(db, 0)["reject_reason"]) == ("selected", "touch1_exists")
+
+
+@pytest.mark.db
 def test_run_draft_skips_a_lead_with_no_owner_name(world, capsys):
     db, bid, mbs = world
     db.table("leads").update({"owner_name": ""}).eq("place_id", "TEST_0").execute()

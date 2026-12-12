@@ -74,6 +74,7 @@ export const REJECT_REASONS: Record<string, string> = {
   "rejected, no reason": "Rejected, and no reason was saved.",
   "no_buyer: owner named": "No verified email, although the owner is named.",
   "no_buyer: no owner found": "No owner could be found.",
+  touch1_exists: "It already has a first email (for example one that bounced). Needs your decision.",
   no_touch1_text: "There is no fixed first email for its angle yet.",
   no_owner_name: "The owner's name is missing, or starts with a title such as Dr.",
 };

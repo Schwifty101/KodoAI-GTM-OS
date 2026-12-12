@@ -182,8 +182,14 @@ def run_draft(db, batch_id: str | None, today: date, only_mailboxes: set[str] | 
     q = db.table("leads").select("*").eq("status", Status.SELECTED.value).eq("approved", True)
     rows = (q.eq("batch_id", batch_id) if batch_id is not None else q.eq("batch_no", batch_no)).execute().data
     suppressed, contacted = _blocklists(db)
+    has_t1 = {t["lead_id"] for i in range(0, len(rows), 100)
+              for t in db.table("touches").select("lead_id").eq("touch_no", 1).in_("lead_id", [r["id"] for r in rows[i:i + 100]]).execute().data}
     done = 0
     for lead in rows:
+        if lead["id"] in has_t1:  # (lead_id, touch_no) is unique: a second Touch 1 would crash the whole job; the owner decides what to do with the old one
+            _skip(lead, "already has a Touch 1")
+            db.table("leads").update({"reject_reason": "touch1_exists"}).eq("id", lead["id"]).execute()
+            continue
         blocked = blocked_reason(lead, suppressed, contacted)
         if blocked:
             db.table("leads").update({"status": Status.SUPPRESSED.value, "reject_reason": blocked} if blocked == "suppressed" else {"reject_reason": blocked}).eq("id", lead["id"]).execute()

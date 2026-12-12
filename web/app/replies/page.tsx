@@ -20,7 +20,7 @@ const SECTIONS: { key: ReplyBucket; title: string; word: string; kind: BadgeKind
   { key: "positive", title: "Positive", word: "Positive", kind: "ok", hint: "These replies are positive. Mark a lead as booked once a meeting is set." },
   { key: "booked", title: "Booked", word: "Booked", kind: "ok", hint: "A meeting is booked." },
   { key: "declined", title: "Declined", word: "Declined", kind: "idle", hint: "They said no or asked to stop." },
-  { key: "bounced", title: "Bounced", word: "Bounced", kind: "bad", hint: "The email could not be delivered." },
+  { key: "bounced", title: "Bounced (not replies)", word: "Bounced", kind: "bad", hint: "The email could not be delivered." },
 ];
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "date not recorded");
 
@@ -44,11 +44,11 @@ export default function Replies() {
   const act = async (fn: () => Promise<void>) => { try { await fn(); await load(); } catch (e) { setErr(hint0017((e as Error).message)); } };
 
   const c = replyCounts(rows);
-  const total = c.look + c.positive + c.booked + c.declined + c.bounced;
+  const total = c.look + c.positive + c.booked + c.declined; // a bounce is not a reply
   const read = `Replies were last read ${checkedAt ? when(checkedAt) : "never"}.`;
   const summary = !loaded ? "Loading replies."
-    : total === 0 ? `No replies yet. ${read}`
-    : `${plural(total, "reply", "replies")}: ${countsLine([[c.look, "need a look"], [c.positive, "positive"], [c.booked, "booked"], [c.declined, "declined"], [c.bounced, "bounced"]], "")}. ${read}`;
+    : total === 0 ? `No replies yet.${c.bounced ? ` ${plural(c.bounced, "email", "emails")} bounced (not replies).` : ""} ${read}`
+    : `${plural(total, "reply", "replies")}: ${countsLine([[c.look, "need a look"], [c.positive, "positive"], [c.booked, "booked"], [c.declined, "declined"]], "")}.${c.bounced ? ` Also ${c.bounced} bounced (not replies).` : ""} ${read}`;
 
   return (
     <>
