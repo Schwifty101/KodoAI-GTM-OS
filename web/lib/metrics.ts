@@ -3,7 +3,7 @@
 export type Grain = "day" | "week" | "month" | "quarter";
 export type LeadRow = {
   id: string; place_id: string; batch_id: string | null; batch_no: number | null; status: string; vector: string | null; signal_led: boolean;
-  owner_name: string | null; owner_email: string | null; email_verified: boolean | null; reject_reason: string | null; created_at: string; booked_at: string | null; round: number | null; email_source?: string | null;
+  owner_name: string | null; owner_email: string | null; email_verified: boolean | null; reject_reason: string | null; created_at: string; booked_at: string | null; round: number | null; email_source?: string | null; mail_host?: string | null;
 };
 export type TouchRow = { lead_id: string; touch_no: number; status: string; sent_at: string | null; outcome: string | null; outcome_at: string | null; opener: string | null };
 export type CostDay = { day: string; provider: string; run_id: string | null; units: number; usd: number };
@@ -225,6 +225,14 @@ export function bouncesBySource(leads: LeadRow[], touches: TouchRow[]): { source
   return [...groups].map(([source, ls]) => ({ source, ...cohort(ls, touches) })).filter((g) => g.sent > 0)
     .map(({ source, sent, bounced }) => ({ source, sent, bounced }))
     .sort((a, b) => b.sent - a.sent || (a.source < b.source ? -1 : 1));
+}
+
+/** Touch 1 sends, bounces and replies per receiving mail host (google, microsoft, ...); unknown last. */
+export function byMailHost(leads: LeadRow[], touches: TouchRow[]): ({ host: string } & Cohort)[] {
+  const groups = new Map<string, LeadRow[]>();
+  for (const l of real(leads)) groups.set(l.mail_host?.trim() || "(unknown)", [...(groups.get(l.mail_host?.trim() || "(unknown)") ?? []), l]);
+  return [...groups].map(([host, ls]) => ({ host, ...cohort(ls, touches) })).filter((g) => g.sent > 0)
+    .sort((a, b) => (a.host === "(unknown)" ? 1 : b.host === "(unknown)" ? -1 : b.sent - a.sent));
 }
 
 /** Rejected by reason and no_buyer split by whether an owner was named; descending by n, then reason. */

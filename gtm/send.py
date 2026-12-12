@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from gtm.config import Settings, get_settings
 from gtm.db import fetch_all
 from gtm.gmail import create_draft, draft_thread_id, label_id, label_thread, send_draft, thread_messages
-from gtm.mailhost import risk
+from gtm.mailhost import mail_host, risk
 from gtm.neverbounce import nb_check, nb_passes
 from gtm.replies import run_replies
 from gtm.select import _blocklists, blocked_reason
@@ -218,7 +218,7 @@ def send_scheduled(db, gmail_for, mailbox: dict, now: datetime, settings: Settin
         db.table("touches").update({"status": "sent", "sent_at": now.isoformat(), "gmail_draft_id": draft, "gmail_thread_id": thread}).eq("id", t["id"]).execute()
         _apply_label(svc, thread, out)
         if t["touch_no"] == 1:
-            db.table("leads").update({"status": Status.SENT.value}).eq("id", t["lead_id"]).execute()
+            db.table("leads").update({"status": Status.SENT.value, "mail_host": mail_host(lead["owner_email"].rsplit("@", 1)[-1])}).eq("id", t["lead_id"]).execute()
             contacted |= {v.lower() for v in (lead["owner_email"], lead["domain"]) if v}  # a second Touch 1 to this company in the same run is blocked
         out["sent"] += 1
         if _email_risk(t) == 2:
