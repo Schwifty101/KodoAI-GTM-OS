@@ -42,15 +42,16 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 - Why parked: not built. Owner decision pending. It needs a migration and the owner's yes.
 - Decides: owner.
 
-### 6. NeverBounce renewal
-- What: decide whether to buy more NeverBounce credits. 471 paid credits were left on 2026-12-13. The earlier note said about 477 credits and a removed card.
-- Review: when the balance gets low or when ZeroBounce becomes the main check.
+### 6. NeverBounce: not renewing
+- Decided 2026-12-14: the owner will not renew NeverBounce (not helpful). 471 paid credits were left on 2026-12-13.
+- Consequence to handle before the credits run out: `select` still runs NeverBounce first, and the enforce rule needs "NeverBounce not invalid or disposable". With no credits the NeverBounce check fails. Plan then: make ZeroBounce the only check (a code change plus the owner's yes). Not built yet.
+- Review: when the balance is near zero (at about 15 checks a day it lasts about a month; verify the real daily use).
 - Decides: owner.
 
-### 7. Dead Apify key 4
-- What: `APIFY_API_KEY_4` is in `.env` and in `deploy/secrets.txt` (so on the VM). Its account call gave no answer on 2026-12-13, and the code skips keys that fail. Whether the key is dead or only slow is unverified.
-- Next step: check the key in the Apify console, then remove it from `.env` and `deploy/secrets.txt` or replace it.
-- Decides: owner.
+### 7. Apify keys rotated: the VM still has the old ones
+- On 2026-12-14 the owner rotated all 4 Apify keys. The 4 keys in the repo `.env` work: 4 separate free accounts, about 11.69 USD left this month in total (4.08, 1.76, 1.76, 4.09).
+- The worker on the VM still has the old keys from Secret Manager, and all 4 are INVALID. Scrapes on the VM fail until the 4 secrets (APIFY_API_KEY, _2, _3, _4) get new versions (see docs/runbooks/cloud-runner.md) and the worker restarts.
+- Status: waiting for the owner's yes. Decides: owner.
 
 ### 8. Retry scheduler for named-owner no_buyer leads
 - What: a daily tick that retries enrich for leads that have a named owner but no verified email. Design discussed: a `last tried` date column on leads, a daily tick, a default gap of 30 days. Measure the first pass of about 700 leads first. If under 3 percent are found, use a 60 day gap and stop after 2 tries.
@@ -101,10 +102,9 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 - Today: unverified. I did not open the website.
 - Decides: owner.
 
-### 15. Re-upload the MedSpa files to ChatGPT
-- What: the ChatGPT project copies of the six `MedSpa/` files were stale on 2026-12-01 and are more stale now, because the openers changed from story and builder to story and outcome.
-- Whether they were re-uploaded: unverified.
-- Decides: owner.
+### 15. ChatGPT workflow: retired
+- The owner stopped using ChatGPT on 2026-12-14. Re-uploading the `MedSpa/` files is no longer needed. Nothing to do.
+- The `MedSpa/` files stay as the outreach rules the code follows. The "ChatGPT" in some file names is historical.
 
 ### 16. Vercel online access
 - Done: https://os.kodoai.xyz and https://gtm-os-web-woad.vercel.app both answered HTTP 200 on 2026-12-13 (login page).
@@ -116,9 +116,9 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 - Approved drafts are not re-checked at send time (decided not to build; drafts are checked when made and when edited).
 - Alaska and Hawaii UTC-day ramp edge (no AK or HI leads at the time; unverified now).
 
-### 18. MedSpa files: re-upload to ChatGPT
-- The stale "story or builder" lines and the opener word counts in `MedSpa/` were fixed on 2026-12-13 (story and outcome are the live openers; builder is retired). The Writing Rules now give story about 58 and outcome about 52 words.
-- Still open: re-upload the `MedSpa/` files to the ChatGPT project so it uses the fixed text. Unverified whether this was done. Decides: owner.
+### 18. MedSpa files: stale opener lines
+- Fixed on 2026-12-13: the "story or builder" lines and the opener word counts now say story and outcome (builder is retired; story about 58 words, outcome about 52).
+- Closed. No re-upload step (see item 15).
 
 ### 19. Evidence quality and Scrapling pilot
 - What: a 2026-11-17 plan to improve evidence with Scrapling page rendering. See [the plan](history/plans/2026-11-17-evidence-quality-scrapling-pilot.md).

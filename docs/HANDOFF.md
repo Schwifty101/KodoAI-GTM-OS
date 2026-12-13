@@ -156,7 +156,7 @@ Moved: what we are doing is in [PLAN.md](PLAN.md); parked and on-hold items are 
 - `MedSpa/Med-Spa-Follow-Up-Master-Prompt.md`: Touch 2 and Touch 3.
 - `MedSpa/medspa-three-touch-playbook.md`: sequence logic.
 - `MedSpa/KodoAI-Cold-Outreach-Writing-Rules.md`: mechanical writing rules, Touch 1 openers, confirmed facts. Source for `check_draft`.
-- `MedSpa/KodoAI-Med-Spa-ChatGPT-Operating-Guide.md`: map of the above for the ChatGPT workflow.
+- `MedSpa/KodoAI-Med-Spa-ChatGPT-Operating-Guide.md`: map of the above (written for the ChatGPT workflow, which the owner stopped using on 2026-12-14).
 - `MedSpa/MedSpa-Project-Memory.md`: standing decisions.
 - Notion tracker (history log and duplicate source for Batches 01 to 03): https://app.notion.com/p/Med-Spa-Cold-Email-Tracker-462cc5546c5082b3bab2818d126b4029
 - MedSpa gives no recency window for a current signal. `SIGNAL_MAX_AGE_DAYS=90` is in force on the VM.

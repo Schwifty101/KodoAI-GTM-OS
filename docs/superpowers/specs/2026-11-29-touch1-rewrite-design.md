@@ -34,6 +34,7 @@ Anti-goals (a failure even if it works)
 - Soban is the founder of KodoAI.
 - KodoAI builds custom AI systems and software (AI call agents, an operating system, ad automations, agentic pipelines). Not med-spa specific. There is no med-spa client or result.
 - He built an inquiry and intake system (an "operating system") for a law firm. It is delivered and in use. He does not want the firm named or called a law firm in med-spa emails. Wording allowed: "a firm", "service businesses". The owner said "delivered and using"; he has not said "daily", so the email says "in use".
+- Owner confirmed 2026-12-14: KodoAI's full offering for a med spa or a law firm is the entire custom AI infrastructure the practice runs on, end to end: lead intake, bookings, operations, rebooking, website, follow-ups and more. The system delivered for the law firm covers that full range and is in use. Profile and long text may say this. Touch 1 and first messages stay on one entry point (inquiry to booking) and still name no client, no result, no number.
 - As a customer he inquired about a treatment (clear aligners) and got a call back a month or two later and lost interest. He also booked a car-detailing service, was called the next day, agreed a Sunday slot and the provider did not show up. Only the first story is used in Touch 1.
 - Not allowed: any named client, any "we've worked with" or "we work with", any med-spa experience, any founding-partner hook, any result, number or promise.
 - ChatGPT's competitor list and its market claims are unverified and not used.
