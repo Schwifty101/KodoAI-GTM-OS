@@ -68,6 +68,7 @@ KodoAI GTM OS for med spa outreach. Current state and numbers: `docs/STATE.md`. 
 ### Walk and scrape
 - Yield-aware walk: `walk_yield_order` (default on) makes `claim_tiles` prefer tiles in states with the best smoothed enriched rate (state rate from ALL leads; every third claim explores an unsampled state).
 - `clean_category_strict` (default on) rejects name-only med spas as `low_yield_category`. Both off = old behaviour.
+- `recover-zb [--limit N] [--confirm]` (`gtm/recover.py`, 2026-12-14): ZeroBounce second opinion on `no_buyer` leads with a named decision-maker and a non-role email that Hunter's rule rejected and nobody has checked. `valid` moves the lead to `enriched` with `email_source` `zb-recovered` (Metrics "Bounces by source" shows it apart); other verdicts are only saved. Dry run unless `--confirm`; 1 ZeroBounce credit per lead; bucket `zerobounce`. First run: 222 candidates, 89 recovered.
 - `uv run python -m scripts.yield_report` prints yield per state, per scrape run and enriched per dollar by day.
 - Email-finder pilot (Icypeas vs Anymail, 20 leads): `scripts/email_pilot.py sample|run --arm ...|score`. `run` and `score` spend credits, owner's yes first. Keys `ICYPEAS_API_KEY`, `ANYMAIL_API_KEY` in `.env`.
 - `scrape_provider` is `apify` (default) or `serper`. Apify is the default; Serper Maps is the fallback only.
@@ -123,15 +124,15 @@ KodoAI GTM OS for med spa outreach. Current state and numbers: `docs/STATE.md`. 
 - Rehearsal and manual test rows use the prefix `REHEARSAL_` (never `TEST_`: db tests delete every `TEST_%` lead). Run one pytest process at a time (`mkdir /tmp/gtm-pytest.lock`). A session fixture sweeps empty test-named batches left by `new_batch`. Reply and send tests use a fixture mailbox, never the real one.
 
 ## Email checks (spec `docs/superpowers/specs/2026-12-10-bounce-rate-v2-design.md`)
-- Hunter at enrich saves status, score and time on the lead (migration 0022).
+- Hunter at enrich saves status, score and time on the lead (migration 0022). Since 2026-12-14 it also saves them on a `no_buyer` lead whose email failed the rule, so the failure reasons can be counted (only when the finder returned an email and an answer).
 - `select` runs NeverBounce (`gtm/neverbounce.py`, key `NEVERBOUNCE_API_KEY`, cap `cap_neverbounce_day`), then ZeroBounce (`gtm/zerobounce.py`, keys `ZEROBOUNCE_API_KEY`, `_2`, cap `cap_zerobounce_day`, migration 0023). Each call logs 1 unit.
 - Setting `zb_gate_mode`:
   - `shadow` (default): the old `nb_passes` rule decides. `valid` passes; `catchall` passes unless the mail host is a filter host (Proofpoint and similar); `unknown`, `invalid`, `disposable` do not. ZeroBounce is saved and logged only.
   - `enforce` (the owner flips it later): ZeroBounce `valid` AND NeverBounce not `invalid` or `disposable`.
-  - Setting `nb_enabled` (default true, 2026-12-14): false means NeverBounce is never called (select and the 2-day re-check) and ZeroBounce alone decides: `valid` passes, a hard negative or any other verdict holds (`zb_<status>`; `email_stale` at the re-check). `zb_gate_mode` is ignored then. The owner is not renewing NeverBounce, so it switches itself: when a NeverBounce reply says 10 or fewer credits are left (`credits_info`), or a failed check says credits, `nb_switch` (`gtm/neverbounce.py`) sets `nb_enabled` false for good and prints a line in the job output. The owner can also flip it by hand.
+  - Setting `nb_enabled` (default true, 2026-12-14): false means NeverBounce is never called (select and the pre-send re-check) and ZeroBounce alone decides: `valid` passes, a hard negative or any other verdict holds (`zb_<status>`; `email_stale` at the re-check). `zb_gate_mode` is ignored then. The owner is not renewing NeverBounce, so it switches itself: when a NeverBounce reply says 10 or fewer credits are left (`credits_info`), or a failed check says credits, `nb_switch` (`gtm/neverbounce.py`) sets `nb_enabled` false for good and prints a line in the job output. The owner can also flip it by hand.
   - A ZeroBounce hard negative (invalid, abuse, spamtrap, do_not_mail) blocks in both modes.
 - If every check in a select fails (no key, outage) the job fails so autopilot shows errors.
-- A Touch 1 parked more than 2 days (`PARKED_DAYS` in `gtm/send.py`) is checked again with ZeroBounce, then NeverBounce under the same mode rule, before it sends. A pass resets the date. A fail holds it (`email_stale` or `zb_<status>`). An API error or spent cap leaves it scheduled.
+- A Touch 1 parked more than 14 days (two weeks, owner 2026-12-14) (`PARKED_DAYS` in `gtm/send.py`) is checked again with ZeroBounce (then NeverBounce under the same mode rule while `nb_enabled` is true) before it sends. A pass resets the date. A fail holds it (`email_stale` or `zb_<status>`). An API error or spent cap leaves it scheduled.
 
 ## Rules
 - Supabase Postgres is the only database. `gtm/config.py` is the only reader of the environment.

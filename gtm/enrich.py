@@ -38,8 +38,9 @@ def _contact(seen: list[dict]) -> dict:
         return {}
     best = min(named, key=lambda c: (c.get("email") is None, seniority(c["position"])))
     email = best.get("email") if best.get("email") and not is_role_email(best["email"]) else None
+    rec = check_record(best) if email and best.get("verification_status") is not None else {}  # why the email failed (status and score), so the reasons can be counted; a saved email with no new answer keeps the old record
     return {"owner_name": f"{best['first_name']} {best['last_name']}", "owner_title": best["position"], "owner_email": email,
-            "email_source": best.get("source"), "email_verified": False}
+            "email_source": best.get("source"), "email_verified": False, **rec}
 
 
 def run_enrich(db, finders: list, batch_id: str, limit: int | None = None, retry_no_buyer: bool = False, named_only: bool = False, only_ids: set[str] | None = None) -> dict[str, int]:

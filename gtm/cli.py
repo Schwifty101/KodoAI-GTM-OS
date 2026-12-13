@@ -201,6 +201,13 @@ def cmd_signals(a: argparse.Namespace) -> None:
     print(run_signals(get_db(), complete_json, fetch_evidence, a.batch, date.today(), age))
 
 
+def cmd_recover_zb(a: argparse.Namespace) -> None:
+    from gtm.recover import run_recover
+    from gtm.zerobounce import zb_check
+
+    print(run_recover(get_db(), zb_check, a.limit, a.confirm))
+
+
 def cmd_select(a: argparse.Namespace) -> None:
     db = get_db()
     print(f"selected {run_select(db, complete_json, a.batch)} leads")
@@ -339,6 +346,10 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--batch", required=True)
     g.add_argument("--max-age-days", type=int)
     g.set_defaults(fn=cmd_signals)
+    rz = sub.add_parser("recover-zb", help="ZeroBounce second opinion on named no_buyer leads whose email Hunter's rule rejected; valid ones become enriched (dry run unless --confirm; 1 ZeroBounce credit each)")
+    rz.add_argument("--limit", type=int)
+    rz.add_argument("--confirm", action="store_true")
+    rz.set_defaults(fn=cmd_recover_zb)
     x = sub.add_parser("select")
     x.add_argument("--batch", required=True)
     x.set_defaults(fn=cmd_select)

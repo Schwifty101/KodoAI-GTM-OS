@@ -89,7 +89,7 @@ def _touches(db, mailbox_id: str, status: str, since: str | None = None) -> list
     return fetch_all(q)
 
 
-PARKED_DAYS = 2  # a Touch 1 scheduled longer ago than this has its email checked again before sending
+PARKED_DAYS = 14  # a Touch 1 scheduled longer ago than this (two weeks, owner 2026-12-14) has its email checked again before sending
 
 
 def _email_risk(t: dict) -> int:

@@ -40,7 +40,7 @@ Live counts are in [../STATE.md](../STATE.md). The game plan is in [../PLAN.md](
   - enforce (later, owner decides): ZeroBounce must say `valid` and NeverBounce must not say `invalid` or `disposable`.
   - In both modes a ZeroBounce hard negative (invalid, abuse, spamtrap, do_not_mail) blocks.
 - `nb_passes`: `valid` passes. `catchall` passes unless the mail host is a filter host (Proofpoint and similar, `gtm/mailhost.py`). `unknown`, `invalid` and `disposable` do not pass.
-- A Touch 1 parked more than 2 days (`PARKED_DAYS` in `gtm/send.py`) is checked again before it sends. ZeroBounce first, then NeverBounce under the same mode rule. A fail holds it as `email_stale` or `zb_<status>`. An API error or a spent cap leaves it scheduled.
+- A Touch 1 parked more than 14 days (two weeks, owner 2026-12-14; was 2 days) (`PARKED_DAYS` in `gtm/send.py`) is checked again before it sends. ZeroBounce first, then NeverBounce under the same mode rule. A fail holds it as `email_stale` or `zb_<status>`. An API error or a spent cap leaves it scheduled.
 - A 5.7.1 bounce (recipient server refuses us by policy) writes a `policy-block` suppression row for the lead's domain, unless it is a free-mail domain.
 - The auto-pause judges the last 30 first emails (Touch 1 only) inside 7 days or since `ramp_from`. It pauses at 3 or more bounces and a rate over 3 percent, with at least 30 first emails. Any complaint pauses.
 - `leads.mail_host` is saved at send time. Metrics has a "By receiving mail host" table.

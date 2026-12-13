@@ -69,7 +69,7 @@ def _send(fake, db, touches, recheck):
 def test_a_parked_touch_is_rechecked_and_a_pass_resets_the_date(fake, monkeypatch):
     monkeypatch.setattr(send, "_email_risk", lambda t: 0)
     db, seen = DB(), []
-    out = _send(fake, db, [touch(1, "a@x.com", "2026-12-06")], lambda db, lid, e: seen.append((lid, e)) and None)  # parked 3 days
+    out = _send(fake, db, [touch(1, "a@x.com", "2026-11-24")], lambda db, lid, e: seen.append((lid, e)) and None)  # parked 15 days (the limit is 14)
     assert out["sent"] == 1 and seen == [(1, "a@x.com")] and {"scheduled_for": "2026-12-09"} in db.updates
 
 
@@ -77,7 +77,7 @@ def test_a_parked_touch_is_rechecked_and_a_pass_resets_the_date(fake, monkeypatc
 def test_a_failed_recheck_holds_the_touch_with_its_problem(fake, monkeypatch, problem):
     monkeypatch.setattr(send, "_email_risk", lambda t: 0)
     db = DB()
-    out = _send(fake, db, [touch(1, "a@x.com", "2026-11-30")], lambda db, lid, e: problem)
+    out = _send(fake, db, [touch(1, "a@x.com", "2026-11-24")], lambda db, lid, e: problem)
     assert out == {"held": 1} and db.updates[0] == {"status": "held", "problems": [problem], "approved_at": None}
 
 
@@ -86,7 +86,7 @@ def test_a_checker_error_fails_closed_and_leaves_it_scheduled(fake, monkeypatch)
     def boom(db, lid, e):
         raise RuntimeError("out of credits")
     db = DB()
-    out = _send(fake, db, [touch(1, "a@x.com", "2026-11-30")], boom)
+    out = _send(fake, db, [touch(1, "a@x.com", "2026-11-24")], boom)
     assert out == {"recheck_error": 1} and db.updates == []
 
 
@@ -95,8 +95,8 @@ def test_fresh_touches_and_follow_ups_are_never_rechecked(fake, monkeypatch):
     def never(db, lid, e):
         raise AssertionError("re-checked")
     db = DB()
-    out = _send(fake, db, [touch(1, "a@x.com", "2026-12-07"), touch(2, "b@x.com", "2026-11-01", touch_no=2, leads={"status": "sent", "tz": "America/Chicago", "owner_email": "b@x.com", "domain": "x.com"})], never)
-    assert out["sent"] == 2  # parked exactly 2 days: not yet re-checked
+    out = _send(fake, db, [touch(1, "a@x.com", "2026-11-25"), touch(2, "b@x.com", "2026-11-01", touch_no=2, leads={"status": "sent", "tz": "America/Chicago", "owner_email": "b@x.com", "domain": "x.com"})], never)
+    assert out["sent"] == 2  # parked exactly 14 days: not yet re-checked
 
 
 def test_a_risky_host_is_counted(fake, monkeypatch):

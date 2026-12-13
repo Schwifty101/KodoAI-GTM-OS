@@ -1,7 +1,7 @@
 import pytest
 
 from gtm.db import get_db
-from gtm.enrich import is_decision_maker, is_role_email, pick_buyer, run_enrich
+from gtm.enrich import _contact, is_decision_maker, is_role_email, pick_buyer, run_enrich
 from gtm.hunter import OutOfCredits
 from gtm.scrape import new_batch, place_to_lead
 
@@ -155,6 +155,7 @@ def test_failed_lead_keeps_the_owner_it_found_but_stays_no_buyer(cleaned):
     r = row(db, 0)
     assert (r["status"], r["owner_name"], r["owner_title"], r["owner_email"], r["email_verified"]) == ("no_buyer", "Dana W", "Owner", "dana@spa0.com", False)
     assert row(db, 1)["owner_name"] is None
+    assert (r["hunter_status"], r["hunter_score"]) == ("accept_all", 99)  # why it failed is saved, so the reasons can be counted
 
 
 @pytest.mark.db
@@ -265,3 +266,12 @@ def test_enrich_saves_hunters_status_score_and_time(cleaned):
     run_enrich(db, [lambda lead: [cand(email="dana@" + lead["domain"], score=88)] if lead["domain"] == "spa0.com" else []], bid)
     r = db.table("leads").select("hunter_status,hunter_score,verified_at").eq("batch_id", bid).eq("domain", "spa0.com").execute().data[0]
     assert (r["hunter_status"], r["hunter_score"]) == ("valid", 88) and r["verified_at"]
+
+
+def test_contact_saves_hunters_answer_only_when_there_is_a_usable_email_and_an_answer():
+    base = {"first_name": "Dana", "last_name": "W", "position": "Owner", "source": "search+hunter"}
+    r = _contact([{**base, "email": "dana@spa.com", "verification_status": "accept_all", "score": 78}])
+    assert (r["hunter_status"], r["hunter_score"], r["email_verified"]) == ("accept_all", 78, False) and r["verified_at"]
+    assert "hunter_status" not in _contact([{**base, "email": "info@spa.com", "verification_status": "valid", "score": 99}])  # a role address is not saved
+    assert "hunter_status" not in _contact([{**base, "email": "dana@spa.com"}])  # a saved email with no new answer keeps its old record
+    assert "hunter_status" not in _contact([{**base, "email": None}])
