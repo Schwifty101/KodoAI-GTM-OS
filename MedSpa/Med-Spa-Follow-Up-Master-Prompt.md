@@ -44,7 +44,7 @@ Follow the higher source and flag any conflict.
 
 | Touch | Timing | Job |
 |---|---|---|
-| Touch 1 | Day 0 | One of two fixed openers (story or builder) that tests one objective with one question. Already sent. Never rewrite or resend it. |
+| Touch 1 | Day 0 | One of two fixed openers (story or outcome) that tests one objective with one question. Already sent. Never rewrite or resend it. |
 | Touch 2 | Day 3 | Short same-thread bump using the objective already tested in Touch 1. |
 | Touch 3 | Day 7 | Plain goodbye and one question about the original objective. No new prospect claim, number or offer. |
 

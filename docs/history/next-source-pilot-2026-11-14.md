@@ -1,3 +1,5 @@
+Last checked: 2026-12-13 (archive of the 2026-11-14 source pilot plan. Open parts moved to [../PARKED.md](../PARKED.md). Serper Maps is built.)
+
 # NEXT: map source pilots (Serper Maps, Overture). Written 2026-11-14 for a fresh Claude.
 
 Read `CLAUDE.md` and `docs/HANDOFF.md` section 0 first. Decision: Apify is the default scrape provider, Serper the fallback only (owner 2026-11-14). Nothing here is built. Every step that spends money or migrates needs the owner's yes.

@@ -114,7 +114,7 @@
 ### Task 5: UI text and docs
 
 **Files:**
-- Modify: `web/app/send/page.tsx:195`, `web/lib/settings.ts:37`, `CLAUDE.md` (Sending section: Window line and ramp neighbours), `docs/HANDOFF.md` (add a dated entry and the owner steps), `docs/HANDOFF-website-and-notion.md:68` (known gap now fixed).
+- Modify: `web/app/send/page.tsx:195`, `web/lib/settings.ts:37`, `CLAUDE.md` (Sending section: Window line and ramp neighbours), `docs/HANDOFF.md` (add a dated entry and the owner steps), `docs/history/handoff-website-and-notion-2026-12-01.md:68` (known gap now fixed).
 - Test: `cd web && npx tsc --noEmit` (type check) and the existing unit scripts via `web/scripts/ci-check.sh`.
 
 **Interfaces:** none.

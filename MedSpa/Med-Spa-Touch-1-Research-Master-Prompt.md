@@ -253,7 +253,7 @@ Headcount and location count are for record-keeping only, since no later touch u
 
 ## 8. Draft Touch 1
 
-Touch 1 is one of two fixed openers, “story” or “builder”. The exact texts, the objective phrase and subject topic per vector, and the Touch 2 and Touch 3 texts are in `KodoAI-Cold-Outreach-Writing-Rules.md`, section “Touch 1 openers (2026-11-30)”. Use them as written: do not rewrite, reflow or add a sentence.
+Touch 1 is one of two fixed openers, “story” or “outcome”. The exact texts, the objective phrase and subject topic per vector, and the Touch 2 and Touch 3 texts are in `KodoAI-Cold-Outreach-Writing-Rules.md`, section “Touch 1 openers (2026-11-30)”. Use them as written: do not rewrite, reflow or add a sentence.
 
 Truth rule: no claim about past work, clients, customers or results unless the owner confirmed it in writing in `KodoAI-Cold-Outreach-Writing-Rules.md` (list: “Confirmed facts”). There is no named-client line.
 
@@ -297,7 +297,7 @@ Give Soban only what he needs to evaluate the send:
 9. Platform and voice-agent screening verdict.
 10. Vector Used.
 11. Optional competitor conditional result: used internally, named, or omitted, with the reason.
-12. Complete Touch 1 email in an editable email writing block: the fixed opener used (story or builder), with its word count (45 to 70, greeting and signature included).
+12. Complete Touch 1 email in an editable email writing block: the fixed opener used (story or outcome), with its word count (45 to 70, greeting and signature included).
 13. A statement that nothing has been sent and Notion is unchanged.
 
 Then stop.

@@ -2,7 +2,7 @@
 
 Read 2026-12-13 (full pages, fetched through a page-to-text tool; a small model summarised each page, so check a passage against the page before relying on exact wording). Source: The Physics of Startups, https://thephysicsofstartups.substack.com. Everything below is paraphrase. All benchmarks are his own views unless marked. Much of it is written for software founders selling to companies, not for cold email to small clinics. No page was paywalled.
 
-Compared against: `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md` (two openers, about 50/50 per batch, decide after about 100 sends per opener, one positive reply or fewer per opener means the numbers do not separate them) and `docs/NEXT-email-strategy.md`.
+Compared against: `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md` (two openers, about 50/50 per batch, decide after about 100 sends per opener, one positive reply or fewer per opener means the numbers do not separate them) and `docs/strategy/email-strategy.md`.
 
 Note on his own numbers: he gives cold-outreach reply rates of about 0.1% to 0.5% in three different posts. At those rates, 136 sends is expected to give less than one reply. Zero replies from 136 is therefore normal and says little about the message. (This arithmetic is mine, not his.)
 

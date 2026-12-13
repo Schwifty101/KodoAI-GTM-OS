@@ -16,7 +16,7 @@ Today an address or company the OS has mailed, or that sits in `suppression`, is
 - Never recontact: bounce, unsubscribe or opt-out, not-interested, `do-not-contact`, any reply (positive, neutral, negative), booked, client, disqualified. An out-of-office reply is the only reply that does not block (it never stopped a sequence). `sheet-dropped` rows (red: the owner rejected the lead, never emailed) stay blocked.
 - No edit or delete of any real `suppression` row, no new way for a code path to skip the check, no change to the `blocked_reason(lead, suppressed, contacted)` signature.
 - No automatic start and no automatic send. Starting a new sequence is the owner's explicit act (the MedSpa rule "do not repeat a completed sequence unless Soban explicitly starts a new one"): switching `recontact_on` on, running Apply, then the usual Review approval, Draft and Send start.
-- No change to email copy, angles or `MedSpa/` (parked: `docs/NEXT-email-strategy.md`; 0 positive replies in 218 sends). Round-2 text is whatever the draft pass writes.
+- No change to email copy, angles or `MedSpa/` (parked: `docs/strategy/email-strategy.md`; 0 positive replies in 218 sends). Round-2 text is whatever the draft pass writes.
 - No change to footer defaults, no metrics page (Plan 6), no new paid source, no Google Places data.
 
 ## Facts (2026-11-26)

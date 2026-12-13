@@ -1,6 +1,6 @@
 # Plan 5 design: Google Sheet import, colour write-back and the manual queue (2026-11-17)
 
-Status: **approved and BUILT (2026-11-23). Later owner changes: all uncoloured rows (with or without an email) are imported as `scraped` leads and go through clean, verify/enrich, signals and select; Utah is one merged table; Hunter acceptance is `valid` and score >= 75.** Original text: draft for the owner's approval, nothing built. Source: the Plan 5 brainstorm of 2026-11-17 and the read-only recon of the real sheet. Facts are marked **Owner** (decided by the owner in the brainstorm), **Recon** (measured on the real sheet, 2026-11-17), or **My call** (mine, for the owner to check). Outline and background: `docs/superpowers/plans/2026-11-17-plan5-outline.md`; operating-layer design section 7 and calls 15.3, 15.4, 15.10, 15.11: `docs/superpowers/specs/2026-11-12-gtm-os-operating-layer-design.md`. This design supersedes the outline and calls 15.3 (service account) and the outline's "Out" item on sheet writes.
+Status: **approved and BUILT (2026-11-23). Later owner changes: all uncoloured rows (with or without an email) are imported as `scraped` leads and go through clean, verify/enrich, signals and select; Utah is one merged table; Hunter acceptance is `valid` and score >= 75.** Original text: draft for the owner's approval, nothing built. Source: the Plan 5 brainstorm of 2026-11-17 and the read-only recon of the real sheet. Facts are marked **Owner** (decided by the owner in the brainstorm), **Recon** (measured on the real sheet, 2026-11-17), or **My call** (mine, for the owner to check). Outline and background: `docs/history/plans/2026-11-17-plan5-outline.md`; operating-layer design section 7 and calls 15.3, 15.4, 15.10, 15.11: `docs/superpowers/specs/2026-11-12-gtm-os-operating-layer-design.md`. This design supersedes the outline and calls 15.3 (service account) and the outline's "Out" item on sheet writes.
 
 ## 1. Intent
 
@@ -136,7 +136,7 @@ One new table, for example `sheet_rows` (additive, RLS operator-only like the ot
 
 ## 12. Deferred
 
-A `/sheet` page in the web UI (import dry run and import button, sync changes with accept or ignore, queue status and reorder, colour write-back preview and log, one place for the allowance and switches) is **deferred until the OS is complete** (Owner). Noted in `docs/NEXT-sheet-page.md`. Everything it would do already works from Settings plus the CLI reports.
+A `/sheet` page in the web UI (import dry run and import button, sync changes with accept or ignore, queue status and reorder, colour write-back preview and log, one place for the allowance and switches) is **deferred until the OS is complete** (Owner). Noted in `docs/PARKED.md`. Everything it would do already works from Settings plus the CLI reports.
 
 ## 13. Constraints
 

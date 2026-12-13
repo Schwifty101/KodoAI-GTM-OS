@@ -1,3 +1,5 @@
+Last checked: 2026-12-13 (archive of the 2026-12-01 website and Notion handoff. Open tasks moved to [../PARKED.md](../PARKED.md).)
+
 # Handoff: website and Notion checks (written 2026-12-01)
 
 For the next session. The owner is dyslexic: short plain sentences, bullets, one question at a time. Read `docs/HANDOFF.md` section 0 and `CLAUDE.md` first. This file covers the two things the OS cannot do itself.
@@ -78,4 +80,4 @@ Original steps (kept for the record):
 - Fixed 2026-12-01: sends are now planned in 7:00-11:00 lead-local slots, 2 to 5 minutes apart per mailbox (see HANDOFF.md section 0 (0)). The old "minimum gap" gap is closed; the morning window also means starting sends in the morning is no longer a squeeze.
 - To build: show results on the Queue tab. The queue job removes rows it has processed, stores a verified email on the lead, and throws a failed paste away without a record or a reason (a failure can be a Hunter result that is not valid or scores under 75, a role address, or a saved title that is not a decision-maker; `verify_lead` in `gtm/sheet_verify.py`). Idea: keep processed rows at the bottom of the tab with `verified` or `failed`, the email the owner typed and the reason; keep failed emails and reasons in `sheet_rows` (a new column needs a migration and the owner's yes). Recovery today: Google Sheet version history (File, Version history).
 - Open question for the owner: on 2026-12-01 four Queue leads were verified (Flawless Aesthetics & Wellness, Elevate Wellness & Med Spa, BeautyWorx MedSpa, A New You Aesthetic) and four failed (Visionary Aesthetics, Revitalize Medi-Spa, LIT & Aesthetics Spa, X Factor MD Med Spa). Run signals and select on the four verified leads so they join the next batch? Retry any failed one?
-- Design, plan and review notes: `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`, `docs/superpowers/plans/2026-11-30-touch1-rewrite.md`.
+- Design, plan and review notes: `docs/superpowers/specs/2026-11-29-touch1-rewrite-design.md`, `docs/history/plans/2026-11-30-touch1-rewrite.md`.

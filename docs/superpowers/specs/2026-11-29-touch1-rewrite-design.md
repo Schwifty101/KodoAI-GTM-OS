@@ -1,7 +1,7 @@
 # Touch 1 rewrite: founder-led openers and a per-lead test
 
 Date: 2026-11-29. Status: DRAFT for the owner's approval. Nothing here is built, sent, approved or deployed.
-Source chat: owner session 2026-11-29. Background: `docs/NEXT-email-strategy.md`, `MedSpa/KodoAI-Cold-Outreach-Writing-Rules.md`.
+Source chat: owner session 2026-11-29. Background: `docs/strategy/email-strategy.md`, `MedSpa/KodoAI-Cold-Outreach-Writing-Rules.md`.
 
 ## 1. Why
 
@@ -116,7 +116,7 @@ My calls (the owner can overrule):
 - `MedSpa/` (Writing Rules, Operating Guide, Touch-1 Master Prompt, Project Memory, playbook, follow-up prompt): remove the named-client line and the section 8b approvals; replace with the two openers, the confirmed-facts list (section 3), and the truth rule: no claim about past work, clients or results unless the owner has confirmed it true in writing in that file. Replace the stale results statement with: some replies were not interested, the test is ongoing, no invented totals. Historical sent emails are not edited.
 - `gtm/data/draft_prompt.md`: becomes the home of the two openers and the vector phrases (or is replaced by constants in `draft.py` if the builder finds that simpler; the rules file must still show the exact text).
 - `gtm/data/signal_prompt.md`: keep the signal and handoff rules; add a line that they are private prep and are not stated in Touch 1; drop the "credibility" and "approved client" wording if present.
-- `docs/NEXT-email-strategy.md` and `CLAUDE.md`: update the Touch 1 shape and the line about the named-client check; HANDOFF section 0 gets a short status line.
+- `docs/strategy/email-strategy.md` and `CLAUDE.md`: update the Touch 1 shape and the line about the named-client check; HANDOFF section 0 gets a short status line.
 
 ### 5.7 Sequence of work (after the owner approves this doc)
 

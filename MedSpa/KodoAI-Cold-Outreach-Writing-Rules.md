@@ -74,7 +74,7 @@ Is that something you're working on right now?
 Soban | Founder, KodoAI
 ```
 
-Opener A is about 58 words and B about 48, inside the 45 to 70 limit (counted with `str.split`, so the `|` in the signature counts). Both have 5 sentences in the body.
+Opener A (story) is about 58 words and B (outcome) about 52, inside the 45 to 70 limit (counted with `str.split`, so the `|` in the signature counts). Both have 5 sentences in the body.
 
 ### Objective phrase and subject topic per vector
 
@@ -113,12 +113,12 @@ Source: Soban's reference “5 Rules for Good Cold Emails,” adapted for KodoAI
 | # | Rule | How it applies to a KodoAI Touch 1 |
 |---|---|---|
 | 1 | 5 to 8 sentences, max | Count the body only, not the subject, greeting or signature; the question counts. The Touch 1 limit of 45 to 70 words excluding subject (greeting and signature included) also applies and binds first, so write about five short sentences of roughly 12 words each. |
-| 2 | Lead with who you are and why you're worth talking to | Open with “I'm Soban, founder of KodoAI.” and then only a confirmed fact: the clinic call-back story (opener A) or the intake system built for a firm (opener B). No named client. Do not mention Bluegile. |
+| 2 | Lead with who you are and why you're worth talking to | Open with “I'm Soban, founder of KodoAI.” and then only a confirmed fact: the clinic call-back story (opener A) or, in opener B, only what he builds (custom AI systems that reply to new inquiries fast); no firm, client or result is named in either. No named client. Do not mention Bluegile. |
 | 3 | Personalize. But stay on topic! | The two openers state no fact about the lead's business, so there is nothing to get wrong. The observed signal and handoff are private call prep and are not stated in Touch 1. |
-| 4 | Explain in 1-2 sentences how you think you can help them | The fixed line in each opener: “I build custom AI systems that answer new inquiries fast, including after hours.” or “I build around the handoff between an inquiry landing and someone booking.” No numbers, guarantees, savings or claims about unobserved performance. |
+| 4 | Explain in 1-2 sentences how you think you can help them | The fixed lines: in opener A, “I build custom AI systems that answer new inquiries fast, including after hours.”; in opener B, “They reply to new inquiries fast, including after hours, so more of them turn into booked appointments.” and “I build around the handoff between an inquiry landing and someone booking.” No numbers, guarantees, savings or claims about unobserved performance. |
 | 5 | Write like a founder, not an AE | First person, plain words, short sentences, contractions allowed. One question and no meeting or demo ask. Avoid “I wanted to reach out,” “I hope this finds you well,” “touch base,” “circle back,” “quick question,” “reach out,” “synergy,” “leverage,” “best-in-class,” “cutting-edge,” “game-changing,” “unlock,” “empower,” “seamless,” “turnkey,” “pain points” and “solutions” as a vague noun. |
 
-Word budget: the two openers run about 58 (A) and 48 (B) words including greeting and signature.
+Word budget: the two openers run about 58 (A, story) and 52 (B, outcome) words including greeting and signature.
 
 ### Claims in every touch (the truth rule)
 

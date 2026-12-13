@@ -10,7 +10,7 @@
 
 **Tech Stack:** Python 3.14, supabase-py, google-api-python-client (already used by `gtm/gmail.py`), httpx (Hunter), pytest (`db` marker for real-Supabase tests), Next.js settings page mirror (`web/lib/settings.ts`).
 
-**Spec:** `docs/superpowers/specs/2026-11-17-plan5-sheet-import-and-manual-queue-design.md` (read it and CLAUDE.md Rules and Sending first). Outline and execution rules: `docs/superpowers/plans/2026-11-17-plan5-outline.md` section 6.
+**Spec:** `docs/superpowers/specs/2026-11-17-plan5-sheet-import-and-manual-queue-design.md` (read it and CLAUDE.md Rules and Sending first). Outline and execution rules: `docs/history/plans/2026-11-17-plan5-outline.md` section 6.
 
 ## Global Constraints
 

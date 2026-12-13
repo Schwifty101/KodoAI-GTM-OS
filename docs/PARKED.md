@@ -1,0 +1,126 @@
+Last checked: 2026-12-13
+
+# Parked and on-hold items
+
+Each item: what it is, why parked, when to look again, who decides, where the design is. Nothing here runs by itself. For live numbers see [STATE.md](STATE.md). For the active plan see [PLAN.md](PLAN.md).
+
+## Strategy
+
+### 1. Option 3: pull signals into who gets emailed
+- What: use signals such as a new location, hiring, or running ads to choose who gets emailed. Never put them in the email copy.
+- Why parked: the owner chose on 2026-12-13 to keep the current route first.
+- Review: January 2027.
+- Decides: owner.
+- Links: [PLAN.md](PLAN.md), [Snyder research](research/snyder/README.md), [signals dry run](spikes/signals_dry_run.md).
+
+### 2. Option 4: switch the vertical to plaintiff injury law firms
+- What: sell the same kind of service to injury law firms instead of med spas.
+- Why parked: not before January, and only after several batches of both routes show nothing. There is no fixed end-of-January date.
+- Review: after January 2027.
+- Decides: owner.
+- Links: [PLAN.md](PLAN.md), [email strategy](strategy/email-strategy.md).
+
+### 3. The capacity and rebooking_retention vectors
+- What: Touch 1 text for the other two vectors. Code today has Touch 1 text only for `conversion_recovery` (`TOUCH1_VECTORS` in `gtm/draft.py`).
+- Why parked: the first test uses one vector. Leads on other vectors stay `selected` and show as Skipped on /drafts.
+- Today (2026-12-13): 255 leads have vector conversion_recovery, 14 have capacity, 0 have rebooking_retention.
+- Review: after the first results.
+- Decides: owner.
+- Links: [spec 2026-11-29 Touch 1 rewrite](superpowers/specs/2026-11-29-touch1-rewrite-design.md).
+
+## Email checks and sending
+
+### 4. Flip zb_gate_mode from shadow to enforce
+- What: in enforce mode a lead needs ZeroBounce `valid` and NeverBounce not `invalid` or `disposable`. In shadow mode the old NeverBounce rule decides and ZeroBounce is only logged. Hard negatives block in both modes.
+- Why parked: wait for about a week of shadow data first. Today the setting is shadow (the default; nothing stored).
+- Review: about a week after shadow data starts to collect. ZeroBounce was saved on only 6 leads on 2026-12-13.
+- Decides: owner. Do not flip it without his yes.
+- Links: [spec bounce rate v2](superpowers/specs/2026-12-10-bounce-rate-v2-design.md), [superpowers index](superpowers/INDEX.md).
+
+### 5. Save the bounce type on touches
+- What: record whether a bounce was 5.1.1 (bad address) or 5.7.1 (policy block) on the touch. Today a 5.7.1 bounce writes a policy-block suppression row for the domain, but the touch has no bounce-type column (checked in the touches columns on 2026-12-13).
+- Why parked: not built. Owner decision pending. It needs a migration and the owner's yes.
+- Decides: owner.
+
+### 6. NeverBounce renewal
+- What: decide whether to buy more NeverBounce credits. 471 paid credits were left on 2026-12-13. The earlier note said about 477 credits and a removed card.
+- Review: when the balance gets low or when ZeroBounce becomes the main check.
+- Decides: owner.
+
+### 7. Dead Apify key 4
+- What: `APIFY_API_KEY_4` is in `.env` and in `deploy/secrets.txt` (so on the VM). Its account call gave no answer on 2026-12-13, and the code skips keys that fail. Whether the key is dead or only slow is unverified.
+- Next step: check the key in the Apify console, then remove it from `.env` and `deploy/secrets.txt` or replace it.
+- Decides: owner.
+
+### 8. Retry scheduler for named-owner no_buyer leads
+- What: a daily tick that retries enrich for leads that have a named owner but no verified email. Design discussed: a `last tried` date column on leads, a daily tick, a default gap of 30 days. Measure the first pass of about 700 leads first. If under 3 percent are found, use a 60 day gap and stop after 2 tries.
+- Today (2026-12-13): 829 no_buyer leads have an owner name. A manual Retry later button exists on /batches. The scheduler and the column are not built (leads has no such column).
+- Why parked: on hold by the owner on 2026-12-12. Needs a migration and the owner's yes.
+- Decides: owner.
+
+### 9. Recontact (recontact_on)
+- What: send round 2 and 3 to contacts who did not reply after 60 days. Built, deployed, off by default.
+- Today: recontact_on is off.
+- Why parked: the owner decides when. The owner also has to decide the email footer first (opt-out line and postal address are empty on purpose).
+- Rules: see CLAUDE.md, Recontact.
+- Links: [spec recontact](superpowers/specs/2026-11-26-recontact-policy-design.md), [runbook](runbooks/cloud-runner.md).
+
+### 10. MailReach re-test
+- What: run another MailReach placement test if Google Workspace inbox placement gets worse.
+- Trigger: a drop in placement or a rise in bounces or silence from Google Workspace recipients.
+- Decides: owner.
+- Links: [deliverability](strategy/deliverability.md).
+
+## Data sources and pages
+
+### 11. The /sheet page in the web UI (from the old NEXT-sheet-page note)
+- What: a page for the sheet. It would show an import dry run in the browser, sync of changed rows, the Queue status, colour write-back preview and the switches in one place.
+- Today: no sheet page folder exists under web/app (checked 2026-12-13). All of this works from the CLI and the Settings page.
+- Why parked: the owner deferred it on 2026-11-17 until the OS was complete. If built it needs its own `verify_*.mts` script, like /scrape and /batches.
+- Design: [spec plan 5](superpowers/specs/2026-11-17-plan5-sheet-import-and-manual-queue-design.md).
+
+### 12. Overture and OSM source pilots
+- Serper Maps as a scrape provider: built (`gtm/serper_maps.py`, setting `scrape_provider`, default apify). Apify stays the default. Serper is the fallback only (owner, 2026-11-14).
+- Overture Maps: `scripts/overture_probe.py` exists and the result is in [overture_probe.md](spikes/overture_probe.md). No Overture code exists in `gtm/`. Parked.
+- OSM: [osm_probe.md](spikes/osm_probe.md). Rejected as the primary source.
+- Google Places API data is not stored (policy): `gtm/places.py` is parked and unused.
+- Other notes: [spikes README](spikes/README.md), [old pilot plan](history/next-source-pilot-2026-11-14.md).
+- Decides: owner.
+
+### 13. Open Notion leftovers
+- The tracker callout "Which database is live" still says to write new prospects to Batch03. Reword it, or keep it until Batch 03 has about 100 unique sends.
+- The "Signal-led requirements" and "Relevance-led requirements" lists still use those words. Reword if wanted.
+- Step 5 still tells the reader to log sends by hand in Batch03. Decide whether the OS replaces the manual log.
+- The workspace page "Operating Rules" was not checked.
+- Notion rules: never delete, move or edit rows of the Batch databases. No keys or emails in pages.
+- All of this is unverified as of 2026-12-13: I did not open Notion. The list comes from [the 2026-12-01 handoff](history/handoff-website-and-notion-2026-12-01.md).
+- Decides: owner.
+
+### 14. kodoai.xyz website check
+- What: list every claim on the website and mark it true, reword or remove. Only the owner edits the site. The list of flagged items is in [the 2026-12-01 handoff](history/handoff-website-and-notion-2026-12-01.md), Task A.
+- Today: unverified. I did not open the website.
+- Decides: owner.
+
+### 15. Re-upload the MedSpa files to ChatGPT
+- What: the ChatGPT project copies of the six `MedSpa/` files were stale on 2026-12-01 and are more stale now, because the openers changed from story and builder to story and outcome.
+- Whether they were re-uploaded: unverified.
+- Decides: owner.
+
+### 16. Vercel online access
+- Done: https://os.kodoai.xyz and https://gtm-os-web-woad.vercel.app both answered HTTP 200 on 2026-12-13 (login page).
+- Open (from the old note, unverified today): the owner logs in once at os.kodoai.xyz to confirm the email link lands on the live site.
+
+### 17. Small follow-ups from the 2026-12-01 handoff
+- Queue tab result column (verified or failed, with the reason): not built. It needs a migration if failed emails are stored in `sheet_rows`. Recovery today: sheet version history.
+- A greeting for a name like "Dr Jane" with no period would read "Dr,". None exists today (unverified now).
+- Approved drafts are not re-checked at send time (decided not to build; drafts are checked when made and when edited).
+- Alaska and Hawaii UTC-day ramp edge (no AK or HI leads at the time; unverified now).
+
+### 18. MedSpa files: re-upload to ChatGPT
+- The stale "story or builder" lines and the opener word counts in `MedSpa/` were fixed on 2026-12-13 (story and outcome are the live openers; builder is retired). The Writing Rules now give story about 58 and outcome about 52 words.
+- Still open: re-upload the `MedSpa/` files to the ChatGPT project so it uses the fixed text. Unverified whether this was done. Decides: owner.
+
+### 19. Evidence quality and Scrapling pilot
+- What: a 2026-11-17 plan to improve evidence with Scrapling page rendering. See [the plan](history/plans/2026-11-17-evidence-quality-scrapling-pilot.md).
+- Today: no pilot code on main. Work sits only on branch `codex/evidence-pilot-20261117`. Whether the pilot ever ran: unverified.
+- Decides: owner.

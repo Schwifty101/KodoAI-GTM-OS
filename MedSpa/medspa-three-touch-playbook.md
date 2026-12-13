@@ -11,7 +11,7 @@ This document records the approved sequence logic. The live Notion page and the 
 
 | Touch | Timing | Job |
 |---|---|---|
-| Touch 1 | Day 0 | Send one of two fixed openers (story or builder) and ask one priority question. The verified signal and handoff, or the relevance-led handoff, stay in the research record as private call prep and are not stated. No modeled treatments, appointments, memberships, hours or dollars. |
+| Touch 1 | Day 0 | Send one of two fixed openers (story or outcome) and ask one priority question. The verified signal and handoff, or the relevance-led handoff, stay in the research record as private call prep and are not stated. No modeled treatments, appointments, memberships, hours or dollars. |
 | Touch 2 | Day 3 | Send a short same-thread bump that resurfaces the original objective and asks whether it is active. |
 | Touch 3 | Day 7 | Send a plain goodbye and ask one question about the original objective. No new prospect claim, number or offer. |
 

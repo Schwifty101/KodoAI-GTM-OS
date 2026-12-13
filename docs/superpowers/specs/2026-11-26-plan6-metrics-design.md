@@ -38,7 +38,7 @@ Data reality that shapes it: the first real send is ON HOLD (HANDOFF section 0 (
 ## 4. Non-goals and anti-goals
 - No open or click tracking, no charts library (tables and text), no new paid call, no worker change, no VM deploy.
 - No reply text stored, no positive-reply assistant (roadmap candidate, undecided), no un-suppress button (anti-goal: never edit suppression rows from a UI).
-- No copy-variant tags on drafts and no per-batch hypothesis field: both belong with the parked email strategy (`docs/NEXT-email-strategy.md`).
+- No copy-variant tags on drafts and no per-batch hypothesis field: both belong with the parked email strategy (`docs/strategy/email-strategy.md`).
 - No fetch-failure metric (no data), no backfill or edit of existing rows, no PKR hard cap (caps stay in `gtm/budget.py`; the meter only displays).
 - Anti-goals: a metric that includes TEST_ or REHEARSAL_ rows; a rate computed from a different population than its count; a made-up price, threshold or default shown as fact; spend that silently vanishes from a total.
 

@@ -23,7 +23,7 @@ Success is the owner opening the app each day, seeing yesterday's numbers, spend
 
 ## 3. Non-goals
 
-- Email copy and angle strategy. Parked by the owner: `docs/NEXT-email-strategy.md`. This design only provides what that work will need (angle stored per draft, per-angle metrics, editing tools).
+- Email copy and angle strategy. Parked by the owner: `docs/strategy/email-strategy.md`. This design only provides what that work will need (angle stored per draft, per-angle metrics, editing tools).
 - Multiple users, roles, or a customer-facing product. One operator, as today.
 - Open or click tracking. No tracking pixels or links in emails.
 - A CRM, a second source of truth, or a mobile app.

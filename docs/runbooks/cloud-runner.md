@@ -1,3 +1,5 @@
+Last checked: 2026-12-13 (only the HANDOFF pointer was fixed; the facts below are dated 2026-11-12 and not re-checked)
+
 # Runbook: cloud runner (Plan 2)
 
 Facts verified 2026-11-12 unless marked unverified. The worker runs on a GCP VM; the UI stays local.
@@ -96,7 +98,7 @@ Then delete the `gtm-worker` service account if unused. Queued jobs stay in the 
 
 With `recontact_on`, `select` may lift `notion-contacted` and `sheet-sent` suppression keys whose ledger row is clear (no reply or auto-reply, 60 days, round under 3) and the `recontact` job creates round + 1 leads. Rule: `CLAUDE.md`, Rules. Each gate below needs the owner's yes; no code or agent clears one.
 
-1. Apply migration 0018 (`psql -v ON_ERROR_STOP=1 -f supabase/migrations/0018_contact_history.sql` through the Tokyo pooler, see `docs/HANDOFF.md` section 0). It adds `contact_history`, `leads.round` and `leads.history_id`.
+1. Apply migration 0018 (`psql -v ON_ERROR_STOP=1 -f supabase/migrations/0018_contact_history.sql` through the Tokyo pooler, see `docs/HANDOFF.md` section 3, Migrations). It adds `contact_history`, `leads.round` and `leads.history_id`.
 2. `backfill-contacts FILE --sheet` as a dry run; read the counts per outcome and first-eligible week; then `--confirm` (writes only `contact_history`, never `suppression`).
 3. `PYTHONPATH=. uv run python scripts/recontact_parity.py` (read-only, counts only): parity must hold.
 4. VM deploy with `recontact_on` OFF and the queue idle. A deploy cancels a running job, so check the queue first; with the flag off the deployed worker behaves as before.

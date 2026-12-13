@@ -148,7 +148,7 @@ Nothing is sent without Soban's explicit approval. After he confirms the send, r
 
 ## 6. Touch 1 text (two fixed openers)
 
-Touch 1 is one of two fixed openers, “story” or “builder”, split near 50/50 inside each batch. Do not rewrite, reflow or add to them. The exact texts, the objective phrase and subject topic per vector (only conversion recovery has text so far), and the Touch 2 and Touch 3 texts are in `KodoAI-Cold-Outreach-Writing-Rules.md`, section “Touch 1 openers (2026-11-30)”. The five rules for length and voice are in the same file, section “Touch 1: the five rules”.
+Touch 1 is one of two fixed openers, “story” or “outcome”, split near 50/50 inside each batch. Do not rewrite, reflow or add to them. The exact texts, the objective phrase and subject topic per vector (only conversion recovery has text so far), and the Touch 2 and Touch 3 texts are in `KodoAI-Cold-Outreach-Writing-Rules.md`, section “Touch 1 openers (2026-11-30)”. The five rules for length and voice are in the same file, section “Touch 1: the five rules”.
 
 **Subject:** `[Company] / [subject topic]`. For conversion recovery the topic is `inquiry follow-up`.
 

@@ -10,7 +10,7 @@
 
 **Tech Stack:** Next.js 16 (App Router, client components), `@supabase/supabase-js` 2.119, TypeScript, `tsx` for verify scripts. No new libraries. Python 3.14 + pytest for the one backend flag.
 
-**Spec:** `docs/superpowers/specs/2026-11-12-gtm-os-operating-layer-design.md` section 2 (goals 4, 5), section 5 (Pages: Batches, Scrape & Coverage), section 11 (retry later, waste buckets), section 15.9 (batches of 100). Roadmap row 3: `docs/superpowers/plans/2026-11-12-gtm-os-roadmap.md`. Built backend: `docs/superpowers/plans/2026-11-12-plan3a-scrape-batches.md`. Measured defaults: `docs/spikes/tile_tuning.md`.
+**Spec:** `docs/superpowers/specs/2026-11-12-gtm-os-operating-layer-design.md` section 2 (goals 4, 5), section 5 (Pages: Batches, Scrape & Coverage), section 11 (retry later, waste buckets), section 15.9 (batches of 100). Roadmap row 3: `docs/superpowers/plans/2026-11-12-gtm-os-roadmap.md`. Built backend: `docs/history/plans/2026-11-12-plan3a-scrape-batches.md`. Measured defaults: `docs/spikes/tile_tuning.md`.
 
 ## Owner's question: do these four pending items belong to Plan 3b?
 

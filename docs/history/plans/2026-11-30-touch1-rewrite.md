@@ -38,7 +38,7 @@
 - `supabase/migrations/0019_touch_opener.sql`: new column.
 - `web/lib/openers.ts` (new, pure), `web/lib/actions.ts`, `web/lib/metrics.ts`, `web/lib/metricsData.ts`, `web/lib/types.ts`, `web/lib/jobNames.ts`, `web/app/drafts/page.tsx`, `web/app/metrics/page.tsx`.
 - `scripts/replace_old_touch1.py` (new, one-off).
-- Text: `MedSpa/*.md`, `gtm/data/signal_prompt.md`, delete `gtm/data/draft_prompt.md`, `CLAUDE.md`, `docs/HANDOFF.md`, `docs/NEXT-email-strategy.md`.
+- Text: `MedSpa/*.md`, `gtm/data/signal_prompt.md`, delete `gtm/data/draft_prompt.md`, `CLAUDE.md`, `docs/HANDOFF.md`, `docs/strategy/email-strategy.md`.
 
 ---
 
@@ -147,9 +147,9 @@
 
 ### Task 10: Final checks and docs
 
-**Files:** Modify `CLAUDE.md`, `docs/HANDOFF.md` (section 0 status line and first steps), `docs/NEXT-email-strategy.md`; update memory `project-email-strategy.md`.
+**Files:** Modify `CLAUDE.md`, `docs/HANDOFF.md` (section 0 status line and first steps), `docs/strategy/email-strategy.md`; update memory `project-email-strategy.md`.
 
 - [ ] **Step 1:** Run the whole suite once under the lock: `uv run pytest -q`: expected all pass. Run `cd web && npx tsc --noEmit` and every `*_unit.mts` touched.
 - [ ] **Step 2:** Sweep: `grep -rn "Rolls-Royce\|APPROVED_CLIENTS\|draft_prompt.md" --include=* . --exclude-dir=node_modules --exclude-dir=.worktrees --exclude-dir=graphify-out --exclude-dir=.git --exclude-dir=.next` shows hits only in the design and plan docs and history notes.
 - [ ] **Step 3:** Open `/drafts` and `/metrics` in a logged-in browser (the owner logs in; if blocked, say so): the Reset button text, no instruction box, the "By opener" table with old-template and round rows, no console errors. Check the Settings page still loads with the new list setting.
-- [ ] **Step 4:** `docs/NEXT-email-strategy.md`: mark the strategy decided and link the spec and this plan. CLAUDE.md: replace the Touch 1 shape and the credibility rule with the new facts (two fixed openers, `touches.opener`, `release-early`, `recontact --only-source-ref`). At the very top of `docs/HANDOFF.md` add one sentence: notes dated before 2026-11-29 are history and section 0 wins. HANDOFF section 0: status line and first steps (owner approves new text, replaces old drafts, approves leads, starts sending himself; `recontact_on` is the owner's switch). Commit all by path. Do not push or deploy.
+- [ ] **Step 4:** `docs/strategy/email-strategy.md`: mark the strategy decided and link the spec and this plan. CLAUDE.md: replace the Touch 1 shape and the credibility rule with the new facts (two fixed openers, `touches.opener`, `release-early`, `recontact --only-source-ref`). At the very top of `docs/HANDOFF.md` add one sentence: notes dated before 2026-11-29 are history and section 0 wins. HANDOFF section 0: status line and first steps (owner approves new text, replaces old drafts, approves leads, starts sending himself; `recontact_on` is the owner's switch). Commit all by path. Do not push or deploy.
