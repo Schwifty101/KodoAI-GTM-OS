@@ -175,3 +175,5 @@ Pre-committed reading rule (so the result is judged fairly): after about 100 sen
 ## 9. Sources
 
 Rob Snyder, The Physics of Startups (Substack), read 2026-11-29: The Phenomenology of Cold Outbound (2026-08-21), Pipeline mega-post (2025-09-20), How to figure out 0-1 sales (2025-08-08), Be weird (2025-04-11), From "founder magic" to repeatable sales (2023-08-11), PULL Points vs. Pain Points (2026-07-17), The physics of sales (2025-08-22). His benchmarks and examples are his own views, not tested rules and not med-spa data. The owner's replies and sends: Notion batches 01 to 03 (Notes fields, read 2026-11-29).
+
+Full reads of his articles (2026-12-13, with article lists and findings): docs/research/snyder/README.md.

@@ -8,7 +8,7 @@ This is a reusable memory document. Saving it does not directly change ChatGPT's
 
 ## Source files
 
-Governing: `KodoAI-Med-Spa-ChatGPT-Operating-Guide.md`, `Med-Spa-Touch-1-Research-Master-Prompt.md`, `Med-Spa-Follow-Up-Master-Prompt.md` and `medspa-three-touch-playbook.md`. Supporting: `KodoAI-Cold-Outreach-Writing-Rules.md`. Reference only: `rob-snyder-phenomenology-of-cold-outbound.md`. Older chat summaries must not reintroduce retired templates.
+Governing: `KodoAI-Med-Spa-ChatGPT-Operating-Guide.md`, `Med-Spa-Touch-1-Research-Master-Prompt.md`, `Med-Spa-Follow-Up-Master-Prompt.md` and `medspa-three-touch-playbook.md`. Supporting: `KodoAI-Cold-Outreach-Writing-Rules.md`. Reference only: `rob-snyder-phenomenology-of-cold-outbound.md`; full reads of his articles are in `docs/research/snyder/README.md` (repo). Older chat summaries must not reintroduce retired templates.
 
 ## Authority
 
