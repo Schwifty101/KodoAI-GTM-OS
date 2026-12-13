@@ -1,4 +1,4 @@
-Last checked: 2026-12-13
+Last checked: 2026-12-14
 
 # Game plan (owner decisions of 2026-12-13)
 
@@ -16,7 +16,7 @@ Live numbers are in [STATE.md](STATE.md). Parked options are in [PARKED.md](PARK
   - Each was active in roughly the last 90 days.
   - Each was never emailed.
 - How: the owner contacts them by hand.
-- Status on 2026-12-13: the tab has 10 rows under the header, not 60. The tab has columns for Contacted, Replied and Notes.
+- Status on 2026-12-14: the tab has 60 rows under the header (52 added through Harvest's people search on 2026-12-13, 8 from our own leads). The owner's LinkedIn profile (headline, About, role, banner) was rewritten on 2026-12-14. Nobody has been contacted yet. First messages follow Snyder's order: connection request with no note, a message one day after they accept, one bump two days after no reply (see docs/research/snyder/linkedin.md). The owner decides the message text.
 - Judge it on conversations and on what people say. Do not judge it on reply rate.
 
 ## c. Option 3: pull signals (parked until January)

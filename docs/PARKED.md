@@ -1,4 +1,4 @@
-Last checked: 2026-12-13
+Last checked: 2026-12-14
 
 # Parked and on-hold items
 
@@ -48,10 +48,8 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 - Review: when the balance is near zero (at about 15 checks a day it lasts about a month; verify the real daily use).
 - Decides: owner.
 
-### 7. Apify keys rotated: the VM still has the old ones
-- On 2026-12-14 the owner rotated all 4 Apify keys. The 4 keys in the repo `.env` work: 4 separate free accounts, about 11.69 USD left this month in total (4.08, 1.76, 1.76, 4.09).
-- The worker on the VM still has the old keys from Secret Manager, and all 4 are INVALID. Scrapes on the VM fail until the 4 secrets (APIFY_API_KEY, _2, _3, _4) get new versions (see docs/runbooks/cloud-runner.md) and the worker restarts.
-- Status: waiting for the owner's yes. Decides: owner.
+### 7. Apify keys rotated (done)
+- The owner rotated all 4 Apify keys on 2026-12-14. The new values were added as new versions of the 4 Secret Manager secrets and the worker was restarted the same day. On the VM all 4 keys work (4 separate free accounts, $11.69 left this month in total). Nothing to do. Free plans reset monthly.
 
 ### 8. Retry scheduler for named-owner no_buyer leads
 - What: a daily tick that retries enrich for leads that have a named owner but no verified email. Design discussed: a `last tried` date column on leads, a daily tick, a default gap of 30 days. Measure the first pass of about 700 leads first. If under 3 percent are found, use a 60 day gap and stop after 2 tries.
