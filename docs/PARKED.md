@@ -44,7 +44,7 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 
 ### 6. NeverBounce: not renewing
 - Decided 2026-12-14: the owner will not renew NeverBounce (not helpful). 471 paid credits were left on 2026-12-13.
-- Consequence to handle before the credits run out: `select` still runs NeverBounce first, and the enforce rule needs "NeverBounce not invalid or disposable". With no credits the NeverBounce check fails. Plan then: make ZeroBounce the only check (a code change plus the owner's yes). Not built yet.
+- Consequence to handle before the credits run out: `select` still runs NeverBounce first, and the enforce rule needs "NeverBounce not invalid or disposable". With no credits the NeverBounce check fails. Built 2026-12-14: setting `nb_enabled` (default true). Set it to false to make ZeroBounce the only check (valid passes; everything else holds). It switches itself: when a NeverBounce reply says 10 or fewer credits are left, or a failed check says credits, `nb_enabled` becomes false for good (owner's decision, 2026-12-14). It also makes ZeroBounce the decider, like enforce. The owner can flip it by hand earlier.
 - Review: when the balance is near zero (at about 15 checks a day it lasts about a month; verify the real daily use).
 - Decides: owner.
 

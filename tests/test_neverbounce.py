@@ -248,3 +248,44 @@ def test_every_zb_check_failing_raises(monkeypatch):
 
     with pytest.raises(RuntimeError, match="ZeroBounce: all 2 checks failed"):
         run(monkeypatch, [lead(1), lead(2)], nb_says("valid"), down)
+
+
+def test_with_neverbounce_off_zerobounce_alone_decides_and_neverbounce_is_never_called(monkeypatch):
+    monkeypatch.setattr(sel, "_blocklists", lambda db: (set(), set()))
+    monkeypatch.setattr(sel, "setting", lambda k, db=None: {"zb_gate_mode": "shadow", "nb_enabled": False}[k])
+    verdict = {"dana@glow1.com": "valid", "dana@glow2.com": "catch-all", "dana@glow3.com": "unknown", "dana@glow4.com": "invalid"}
+    db = FakeDB([lead(i) for i in range(1, 5)])
+    n = sel.run_select(db, lambda s, p: {"reason": "ok"}, "b", nb=lambda e: pytest.fail("NeverBounce must not be called"),
+                       zb=lambda e: {"status": verdict[e], "sub_status": "", "checked_at": "zt"})
+    up = dict(db.updates)
+    assert n == 1 and up[1]["status"] == "selected" and up[1]["zb_status"] == "valid" and "nb_result" not in up[1]
+    assert [up[i]["reject_reason"] for i in (2, 3, 4)] == ["zb_catch_all", "zb_unknown", "zb_invalid"] and all("status" not in up[i] for i in (2, 3, 4))
+
+
+def test_credits_left_is_read_from_the_reply_and_none_when_it_is_not_said(logs):
+    assert nb_check("dana@glow.com", http=lambda e, k: (200, {"status": "success", "result": "valid", "credits_info": {"paid_credits_remaining": 4, "free_credits_remaining": 2}}), key="k")["credits_left"] == 6
+    assert nb_check("dana@glow.com", http=ok(), key="k")["credits_left"] is None  # only the paid figure came back
+
+
+def test_nb_switch_turns_neverbounce_off_for_good_when_the_credits_are_out(monkeypatch):
+    seen = []
+    import gtm.settings_store as ss
+    monkeypatch.setattr(ss, "set_setting", lambda db, k, v: seen.append((k, v)))
+    assert not nbm.nb_switch(None, None) and not nbm.nb_switch(None, 11) and not nbm.nb_switch(None, None, "check failed: http 200, status 'general_failure'") and seen == []
+    assert nbm.nb_switch(None, 10) and nbm.nb_switch(None, 0) and nbm.nb_switch(None, None, "check failed: http 200, status 'auth_failure', out of credits")
+    assert seen == [("nb_enabled", False)] * 3
+
+
+def test_select_switches_to_zerobounce_alone_when_the_last_credits_go(monkeypatch):
+    monkeypatch.setattr(sel, "_blocklists", lambda db: (set(), set()))
+    monkeypatch.setattr(sel, "setting", lambda k, db=None: {"zb_gate_mode": "shadow", "nb_enabled": True}[k])
+    flipped, nb_calls = [], []
+    monkeypatch.setattr(sel, "nb_switch", lambda db, left, err="": (flipped.append(left) or left is not None and left <= 10))
+    def nb(e):
+        nb_calls.append(e)
+        return {"result": "valid", "flags": [], "checked_at": "t", "credits_left": 5 if len(nb_calls) == 1 else 99}
+    db = FakeDB([lead(1), lead(2)])
+    n = sel.run_select(db, lambda s, p: {"reason": "ok"}, "b", nb=nb, zb=lambda e: {"status": "valid" if "glow1" in e else "catch-all", "sub_status": "", "checked_at": "zt"})
+    up = dict(db.updates)
+    assert nb_calls == ["dana@glow1.com"]  # lead 2 never reaches NeverBounce
+    assert n == 1 and up[1]["status"] == "selected" and up[2]["reject_reason"] == "zb_catch_all"  # ZeroBounce alone now decides lead 2

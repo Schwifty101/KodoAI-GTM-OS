@@ -11,7 +11,7 @@ from gtm.config import Settings, get_settings
 from gtm.db import fetch_all
 from gtm.gmail import create_draft, draft_thread_id, label_id, label_thread, send_draft, thread_messages
 from gtm.mailhost import mail_host, risk
-from gtm.neverbounce import nb_check, nb_passes
+from gtm.neverbounce import nb_check, nb_passes, nb_switch
 from gtm.replies import run_replies
 from gtm.select import _blocklists, blocked_reason
 from gtm.settings_store import clear_cache, setting
@@ -105,7 +105,11 @@ def recheck_email(db, lead_id, email: str) -> str | None:
     db.table("leads").update({"zb_status": z["status"], "zb_sub_status": z["sub_status"], "zb_checked_at": z["checked_at"]}).eq("id", lead_id).execute()
     if zb_hard_negative(z["status"]):
         return "zb_" + z["status"]
-    nb = nb_check(email)["result"]
+    if not setting("nb_enabled", db):  # NeverBounce is off: ZeroBounce alone decides
+        return None if z["status"] == "valid" else "email_stale"
+    r = nb_check(email)
+    nb_switch(db, r.get("credits_left"))  # the last credits just went: later re-checks use ZeroBounce alone
+    nb = r["result"]
     ok = zb_decision(z["status"], nb) if setting("zb_gate_mode", db) == "enforce" else nb_passes(nb, email)
     return None if ok else "email_stale"
 

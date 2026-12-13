@@ -18,6 +18,7 @@ DEFAULTS: dict[str, bool | int | float | str | dict | list] = {
     "cap_neverbounce_day": 200,  # one check per lead about to be selected
     "cap_zerobounce_day": 300,  # select plus the send re-check
     "zb_gate_mode": "shadow",  # shadow (log the verdict, old rule) | enforce (ZeroBounce valid required)
+    "nb_enabled": True,  # False = NeverBounce is not called and ZeroBounce alone decides (valid passes, like enforce); zb_gate_mode is then ignored
     "cap_serper_maps_credits_day": 300,  # about 100 Maps calls of 3 credits
     "scrape_provider": "apify",  # apify | serper
     # metro walk (set from docs/spikes/tile_tuning.md); walk_queries is ordered, comma separated

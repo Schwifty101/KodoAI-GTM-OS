@@ -4,6 +4,7 @@ The docs do not state error shapes, credit cost or rate limits, so a reply that 
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timezone
 
 import httpx
@@ -41,11 +42,29 @@ def nb_check(email: str, http=_http, key: str | None = None) -> dict:
     budget.require("neverbounce", 1)
     status, body = http(email, key)
     if status != 200 or body.get("status") != "success":
-        raise NeverBounceError(f"check failed: http {status}, status {body.get('status')!r}")
+        no_credits = ", out of credits" if "credit" in str(body.get("message") or "").lower() else ""  # never copy the reply text: it could hold the key
+        raise NeverBounceError(f"check failed: http {status}, status {body.get('status')!r}{no_credits}")
     log_cost("neverbounce", 1, None, note=f"check:{email.rsplit('@', 1)[-1]} credits:{json.dumps(body.get('credits_info'))[:200]}")
     if body.get("result") not in RESULTS:
         raise NeverBounceError(f"unknown result {body.get('result')!r}")
-    return {"result": body["result"], "flags": list(body.get("flags") or []), "checked_at": datetime.now(timezone.utc).isoformat()}
+    ci = body.get("credits_info") or {}
+    left = [ci.get("paid_credits_remaining"), ci.get("free_credits_remaining")]
+    credits_left = sum(left) if all(isinstance(v, int) for v in left) else None  # None = the reply did not say
+    return {"result": body["result"], "flags": list(body.get("flags") or []), "checked_at": datetime.now(timezone.utc).isoformat(), "credits_left": credits_left}
+
+
+NB_LOW = 10  # credits left at or under this: stop using NeverBounce
+
+
+def nb_switch(db, credits_left, error: str = "") -> bool:
+    """The owner does not renew NeverBounce (2026-12-14). When the credits left are at or under NB_LOW, or a failed check says credits, set
+    nb_enabled false for good so ZeroBounce alone decides from the next lead on. True when it switched. A reply that does not say (None) never switches."""
+    if not ((credits_left is not None and credits_left <= NB_LOW) or "credit" in error.lower()):
+        return False
+    from gtm.settings_store import set_setting
+    set_setting(db, "nb_enabled", False)
+    print("NeverBounce credits are out: nb_enabled is now false, ZeroBounce alone decides from here on", file=sys.stderr)
+    return True
 
 
 def nb_passes(result: str, email: str) -> bool:

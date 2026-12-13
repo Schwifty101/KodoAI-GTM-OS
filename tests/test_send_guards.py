@@ -117,11 +117,11 @@ def test_schedule_order_puts_google_before_gateway_and_follow_ups_first(fake, mo
     assert db.ids == [5, 3, 2, 1, 4]  # follow-up first, then google, other, then the two risky ones
 
 
-def _recheck(monkeypatch, zb, nb, mode):
+def _recheck(monkeypatch, zb, nb, mode, nb_on=True):
     calls = []
     monkeypatch.setattr(send, "zb_check", lambda e: {"status": zb, "sub_status": "", "checked_at": "2026-12-09T14:00:00+00:00"})
     monkeypatch.setattr(send, "nb_check", lambda e: calls.append(e) or {"result": nb})
-    monkeypatch.setattr(send, "setting", lambda key, db=None: {"zb_gate_mode": mode}[key])
+    monkeypatch.setattr(send, "setting", lambda key, db=None: {"zb_gate_mode": mode, "nb_enabled": nb_on}[key])
     db = DB()
     return send.recheck_email(db, 7, "a@x.com"), calls, db
 
@@ -132,6 +132,13 @@ def test_a_hard_negative_holds_in_both_modes_without_neverbounce(monkeypatch, mo
     problem, calls, db = _recheck(monkeypatch, zb, "valid", mode)
     assert problem == f"zb_{zb}" and calls == []
     assert db.updates == [{"zb_status": zb, "zb_sub_status": "", "zb_checked_at": "2026-12-09T14:00:00+00:00"}] and db.ids == [7]
+
+
+@pytest.mark.parametrize("mode", ["shadow", "enforce"])
+@pytest.mark.parametrize("zb,problem", [("valid", None), ("catch-all", "email_stale"), ("unknown", "email_stale"), ("invalid", "zb_invalid")])
+def test_recheck_with_neverbounce_off_uses_zerobounce_alone(monkeypatch, mode, zb, problem):
+    got, calls, db = _recheck(monkeypatch, zb, "valid", mode, nb_on=False)
+    assert got == problem and calls == [] and db.updates[0]["zb_status"] == zb  # NeverBounce is never called, whatever zb_gate_mode says
 
 
 @pytest.mark.parametrize("mode,zb,nb,problem", [

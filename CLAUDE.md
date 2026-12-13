@@ -128,6 +128,7 @@ KodoAI GTM OS for med spa outreach. Current state and numbers: `docs/STATE.md`. 
 - Setting `zb_gate_mode`:
   - `shadow` (default): the old `nb_passes` rule decides. `valid` passes; `catchall` passes unless the mail host is a filter host (Proofpoint and similar); `unknown`, `invalid`, `disposable` do not. ZeroBounce is saved and logged only.
   - `enforce` (the owner flips it later): ZeroBounce `valid` AND NeverBounce not `invalid` or `disposable`.
+  - Setting `nb_enabled` (default true, 2026-12-14): false means NeverBounce is never called (select and the 2-day re-check) and ZeroBounce alone decides: `valid` passes, a hard negative or any other verdict holds (`zb_<status>`; `email_stale` at the re-check). `zb_gate_mode` is ignored then. The owner is not renewing NeverBounce, so it switches itself: when a NeverBounce reply says 10 or fewer credits are left (`credits_info`), or a failed check says credits, `nb_switch` (`gtm/neverbounce.py`) sets `nb_enabled` false for good and prints a line in the job output. The owner can also flip it by hand.
   - A ZeroBounce hard negative (invalid, abuse, spamtrap, do_not_mail) blocks in both modes.
 - If every check in a select fails (no key, outage) the job fails so autopilot shows errors.
 - A Touch 1 parked more than 2 days (`PARKED_DAYS` in `gtm/send.py`) is checked again with ZeroBounce, then NeverBounce under the same mode rule, before it sends. A pass resets the date. A fail holds it (`email_stale` or `zb_<status>`). An API error or spent cap leaves it scheduled.
@@ -156,7 +157,7 @@ KodoAI GTM OS for med spa outreach. Current state and numbers: `docs/STATE.md`. 
 - The pass never approves or sends. Autopilot has no recontact stage. The new lead then goes through signals, select, Review, Draft and Send like any other.
 
 ## Settings that matter (all in `gtm/settings_store.py`; stored values are in `docs/STATE.md`)
-- `sending_on`, `autopilot_on`, `walk_schedule_enabled`, `sheet_queue_on`, `sheet_writeback_on`, `recontact_on`, `send_anytime`, `zb_gate_mode`, `scrape_provider`.
+- `sending_on`, `autopilot_on`, `walk_schedule_enabled`, `sheet_queue_on`, `sheet_writeback_on`, `recontact_on`, `send_anytime`, `zb_gate_mode`, `nb_enabled`, `scrape_provider`.
 - Daily caps: `cap_apify_usd_day`, `cap_serper_queries_day`, `cap_serper_maps_credits_day`, `cap_gemini_usd_day`, `cap_hunter_credits_day`, `cap_prospeo_credits_day`, `cap_harvest_usd_day`, `cap_neverbounce_day`, `cap_zerobounce_day`.
 - `allow_paid_gemini` (off by default) is the only Gemini spend guard.
 - Autopilot: `autopilot_limit_usd`, `autopilot_started_at`, `batch_base`.

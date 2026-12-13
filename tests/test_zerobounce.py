@@ -97,3 +97,4 @@ def test_settings_and_budget_plumbing():
     assert DEFAULTS["cap_zerobounce_day"] == 300 and CAP_KEYS["zerobounce"] == "cap_zerobounce_day"
     assert DEFAULTS["zb_gate_mode"] == "shadow" and _ok("zb_gate_mode", "shadow") and _ok("zb_gate_mode", "enforce")
     assert not any(_ok("zb_gate_mode", v) for v in ("off", "", "Enforce", 1, True))
+    assert DEFAULTS["nb_enabled"] is True and _ok("nb_enabled", False) and not _ok("nb_enabled", "no")

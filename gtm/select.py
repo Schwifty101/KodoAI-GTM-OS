@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from gtm.budget import BudgetExceeded
 from gtm.db import fetch_all
-from gtm.neverbounce import NeverBounceError, nb_check, nb_passes
+from gtm.neverbounce import NeverBounceError, nb_check, nb_passes, nb_switch
 from gtm.recontact import OPEN_TOUCH_STATUSES, keys as row_keys, lead_released, released_keys
 from gtm.settings_store import setting
 from gtm.signals import VECTORS
@@ -111,7 +111,7 @@ def _zb_fresh(lead: dict) -> bool:
 
 
 def run_select(db, llm, batch_id: str, nb=nb_check, zb=zb_check) -> int:
-    """A lead the rules pick gets one NeverBounce check, then one ZeroBounce check. A saved NB valid/catchall is reused; NB invalid and
+    """With setting nb_enabled false NeverBounce is not called: ZeroBounce valid alone passes, a hard negative or any other verdict holds (zb_<status>). Otherwise a lead the rules pick gets one NeverBounce check, then one ZeroBounce check. A saved NB valid/catchall is reused; NB invalid and
     disposable stay signalled for good (reject_reason nb_<result>) and never reach ZeroBounce. A saved ZB valid under 2 days old or a saved
     ZB hard negative is reused. A ZB hard negative rejects in both modes (zb_<status>); otherwise zb_gate_mode shadow keeps the nb_passes
     rule and enforce needs zb_decision (held as zb_catch_all, zb_unknown, zb_missing). A ZB error or spent cap leaves the lead signalled
@@ -119,14 +119,16 @@ def run_select(db, llm, batch_id: str, nb=nb_check, zb=zb_check) -> int:
     rows = db.table("leads").select("*").eq("batch_id", batch_id).eq("status", Status.SIGNALLED.value).execute().data
     suppressed, contacted = _blocklists(db)
     selected, nb_stop, nb_errors, nb_ok = 0, False, [], 0
-    zb_stop, zb_errors, zb_ok, mode = False, [], 0, setting("zb_gate_mode", db)
+    zb_stop, zb_errors, zb_ok, mode, nb_on = False, [], 0, setting("zb_gate_mode", db), setting("nb_enabled", db)
     for lead in rows:
         ok, code = select_decision(lead, suppressed, contacted)
         if ok:
-            if lead.get("nb_result") in NB_REJECT:  # checked on an earlier select: no second charge
+            if not nb_on:  # nb_enabled false: NeverBounce is never called and ZeroBounce alone decides
+                checked = {"result": None, "flags": [], "checked_at": None}
+            elif lead.get("nb_result") in NB_REJECT:  # checked on an earlier select: no second charge
                 db.table("leads").update({"reject_reason": f"nb_{lead['nb_result']}"}).eq("id", lead["id"]).execute()
                 continue
-            if lead.get("nb_result") in ("valid", "catchall"):  # checked on an earlier select: use the saved answer, no second charge
+            elif lead.get("nb_result") in ("valid", "catchall"):  # checked on an earlier select: use the saved answer, no second charge
                 checked = {"result": lead["nb_result"], "flags": lead.get("nb_flags") or [], "checked_at": lead.get("nb_checked_at")}
             else:
                 if nb_stop:
@@ -138,10 +140,15 @@ def run_select(db, llm, batch_id: str, nb=nb_check, zb=zb_check) -> int:
                     nb_stop = True  # the daily cap: the rest wait for the next select
                     continue
                 except NeverBounceError as e:
-                    nb_errors.append(str(e))  # a missing key or an outage must not look like \"no good leads\"
+                    if nb_switch(db, None, str(e)):  # the credits are out: this lead waits, the next ones go through ZeroBounce alone
+                        nb_on = False
+                    else:
+                        nb_errors.append(str(e))  # a missing key or an outage must not look like \"no good leads\"
                     continue
+                if nb_switch(db, checked.get("credits_left")):  # the last credits just went: this answer still counts, the next leads skip NeverBounce
+                    nb_on = False
             nb_ok += 1
-            record = {"nb_result": checked["result"], "nb_flags": checked["flags"], "nb_checked_at": checked["checked_at"]}
+            record = {"nb_result": checked["result"], "nb_flags": checked["flags"], "nb_checked_at": checked["checked_at"]} if nb_on else {}
             if checked["result"] in NB_REJECT:  # decided by NeverBounce alone: no ZeroBounce charge
                 db.table("leads").update({**record, "reject_reason": f"nb_{checked['result']}"}).eq("id", lead["id"]).execute()
                 continue
@@ -164,7 +171,7 @@ def run_select(db, llm, batch_id: str, nb=nb_check, zb=zb_check) -> int:
             zb_reason = "zb_" + zb_status.replace("-", "_") if zb_status else "zb_missing"
             if zb_hard_negative(zb_status):
                 reject = zb_reason
-            elif mode == "enforce":
+            elif mode == "enforce" or not nb_on:
                 reject = None if zb_decision(zb_status, checked["result"]) else zb_reason
             else:
                 reject = None if nb_passes(checked["result"], lead["owner_email"]) else f"nb_{checked['result']}"
