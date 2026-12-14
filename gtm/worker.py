@@ -4,6 +4,7 @@ import functools
 import traceback
 import io
 import signal
+import sys
 import threading
 import time
 
@@ -36,12 +37,29 @@ def beating(db, job_id: str, every: float | None = None):
         stop.set()
 
 
+class _JobStdout:
+    """Job output goes to `buf` only from the job's own thread; the send thread's prints still reach the real stdout (a plain redirect_stdout is process-wide and swallowed them into the job result)."""
+
+    def __init__(self, buf):
+        self.buf, self.owner = buf, threading.current_thread()
+
+    def write(self, s):
+        if threading.current_thread() is self.owner:
+            return self.buf.write(s)
+        n = sys.__stdout__.write(s)
+        sys.__stdout__.flush()  # the journal should see send ticks now, not at the next flush
+        return n
+
+    def flush(self):
+        pass
+
+
 def _run_pass(kind: str, argv: list[str]) -> str:
     from gtm.cli import build_parser  # cli imports worker for the `worker` command
 
     a = build_parser().parse_args([kind, *argv])
     out = io.StringIO()
-    with contextlib.redirect_stdout(out):
+    with contextlib.redirect_stdout(_JobStdout(out)):
         a.fn(a)
     return out.getvalue()
 

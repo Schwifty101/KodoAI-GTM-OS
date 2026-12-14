@@ -266,6 +266,11 @@ def _is_auth_failure(e: Exception) -> bool:
     return isinstance(e, RefreshError) or (isinstance(e, HttpError) and e.resp.status == 401) or (isinstance(e, RuntimeError) and str(e).startswith("Gmail token"))
 
 
+def _is_fixture(mb: dict) -> bool:
+    """DB tests insert @example.com mailboxes into the real table; the live worker must never read or pause them (no Gmail token exists for them)."""
+    return mb["address"].lower().endswith("@example.com")
+
+
 def _holiday(db, now: datetime) -> bool:
     a, b = setting("send_pause_from", db), setting("send_pause_to", db)
     return bool(a and b) and a <= now.astimezone(ZoneInfo("America/Chicago")).date().isoformat() <= b
@@ -281,7 +286,7 @@ def send_tick(db, gmail_for, llm, now: datetime | None = None, settings: Setting
     bad0 = _bad_tz
     out: dict = {"replies": Counter(), "scheduled": 0, "send": Counter()}
     for mb in db.table("mailboxes").select("*").execute().data:
-        if mb["paused"] or (mailbox_id and mb["id"] != mailbox_id):
+        if mb["paused"] or (mailbox_id and mb["id"] != mailbox_id) or _is_fixture(mb):
             continue
         last = mb.get("replies_checked_at")
         try:

@@ -13,6 +13,7 @@ RuntimeDirectoryPreserve=yes
 ExecStartPre=+/usr/bin/python3 /opt/gtm/deploy/fetch_secrets.py
 TimeoutStartSec=120
 EnvironmentFile=-/run/gtm/env
+Environment=PYTHONUNBUFFERED=1
 ExecStart=/opt/gtm/.venv/bin/python -m gtm.cli worker
 Restart=always
 RestartSec=10
