@@ -57,6 +57,7 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 - What: a daily tick that retries enrich for leads that have a named owner but no verified email. Design discussed: a `last tried` date column on leads, a daily tick, a default gap of 30 days. Measure the first pass of about 700 leads first. If under 3 percent are found, use a 60 day gap and stop after 2 tries.
 - Today (2026-12-13): 829 no_buyer leads have an owner name. A manual Retry later button exists on /batches. The scheduler and the column are not built (leads has no such column).
 - Not the same as `recover-zb` (2026-12-14, 77 kept enriched), which only rechecked leads whose email Hunter rejected. The 636 named owners with no email at all were not retried; only a manual retry (Retry later, or `enrich --retry-no-buyer --named-only`) covers them.
+- The 636 named owners with no email: owner decided 2026-12-15 not to retry them now. Look again after January 2027.
 - Why parked: on hold by the owner on 2026-12-12. Needs a migration and the owner's yes.
 - Decides: owner.
 
@@ -112,10 +113,7 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 - Open (from the old note, unverified today): the owner logs in once at os.kodoai.xyz to confirm the email link lands on the live site.
 
 ### 17. Small follow-ups from the 2026-12-01 handoff
-- Queue tab result column (verified or failed, with the reason): not built. It needs a migration if failed emails are stored in `sheet_rows`. Recovery today: sheet version history.
-- A greeting for a name like "Dr Jane" with no period would read "Dr,". None exists today (unverified now).
-- Approved drafts are not re-checked at send time (decided not to build; drafts are checked when made and when edited).
-- Alaska and Hawaii UTC-day ramp edge (no AK or HI leads at the time; unverified now).
+- Dropped by the owner on 2026-12-15 (Queue result column, "Dr Jane" greeting, send-time draft re-check, Alaska and Hawaii ramp edge). Not planned.
 
 ### 18. MedSpa files: stale opener lines
 - Fixed on 2026-12-13: the "story or builder" lines and the opener word counts now say story and outcome (builder is retired; story about 58 words, outcome about 52).
