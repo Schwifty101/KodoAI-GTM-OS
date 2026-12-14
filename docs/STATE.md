@@ -86,3 +86,5 @@ This is the only doc that holds live numbers. Every number below was read on 202
 ## Recent worker jobs (last 12 read)
 - The last job types seen: draft (done 17:39 UTC), sheet-paint (done 14:00), sheet-queue (done 13:00), walk (done 13:00, 8 tiles, 117 new leads), enrich runs (done) and one enrich stopped by the Serper daily cap.
 - All jobs ever: done 339, failed 39, paused_budget 18, cancelled 1.
+
+- Holiday send pause (2026-12-14): `send_pause_from` 2026-12-20, `send_pause_to` 2027-01-04 (inclusive, Chicago day). `send_tick` reads replies but schedules and sends nothing in the range; sending resumes 2027-01-05. Needs the VM deployed with commit after 090df5e.

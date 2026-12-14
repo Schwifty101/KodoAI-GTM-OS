@@ -860,3 +860,15 @@ def test_only_real_token_failures_count_as_auth(status, body, auth):
     from gtm.send import _is_auth_failure
 
     assert _is_auth_failure(_http(status, body)) is auth
+
+
+@pytest.mark.db
+def test_holiday_pause_blocks_schedule_and_send(world):
+    db, bid, mb = world
+    (l,) = make_leads(db, bid, mb, 1, touch_status="approved", tz="America/Chicago")
+    class Gm:
+        sent = []
+    gm = Gm()
+    out = _tick(db, gm, sets={"send_pause_from": "2026-11-01", "send_pause_to": "2026-12-31"})  # NOW is inside the range
+    assert out.get("holiday") == 1 and out["scheduled"] == 0 and out["send"] == {} and gm.sent == []
+    assert _status(db, l["id"]) == "approved"

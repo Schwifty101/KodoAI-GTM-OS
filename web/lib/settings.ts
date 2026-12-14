@@ -35,6 +35,8 @@ export const SETTING_FIELDS: SettingField[] = [
   { key: "walk_yield_order", label: "Order tiles by past yield", type: "bool", group: "Scrape walk", def: true },
   { key: "clean_category_strict", label: "Clean: require the Medical spa category", type: "bool", group: "Scrape walk", def: true },
   { key: "send_anytime", label: "REHEARSAL ONLY: send outside the Mon-Fri 7-11 window (leave off for real sending)", type: "bool", group: "Sending", def: false },
+  { key: "send_pause_from", label: "Holiday pause from (YYYY-MM-DD, empty = none)", type: "text", group: "Sending", def: "" },
+  { key: "send_pause_to", label: "Holiday pause to, inclusive (YYYY-MM-DD)", type: "text", group: "Sending", def: "" },
   { key: "sending_on", label: "Sending on", type: "bool", group: "Sending", def: false },
   { key: "sheet_id", label: "Google Sheet ID", type: "text", group: "Sheet", def: "" },
   { key: "sheet_queue_size", label: "Leads kept waiting on the Queue tab", type: "int", group: "Sheet", def: 5, min: 0, max: 1000 },
