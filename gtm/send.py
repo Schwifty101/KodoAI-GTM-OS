@@ -84,7 +84,7 @@ def pick_slot(after: datetime, tz: str | None, rng: random.Random) -> datetime |
 def _touches(db, mailbox_id: str, status: str, since: str | None = None) -> list[dict]:
     """The mailbox's touches in one status, each with its lead's fields under `leads`."""
     def q():
-        r = db.table("touches").select("*,leads!inner(status,tz,owner_email,domain)").eq("leads.mailbox_id", mailbox_id).eq("status", status)
+        r = db.table("touches").select("*,leads!inner(status,tz,owner_email,domain,batch_no)").eq("leads.mailbox_id", mailbox_id).eq("status", status)
         return (r.gte("sent_at", since) if since else r).order("id")
     return fetch_all(q)
 
@@ -114,6 +114,12 @@ def recheck_email(db, lead_id, email: str) -> str | None:
     return None if ok else "email_stale"
 
 
+def _order(t: dict, now: datetime) -> tuple:
+    """Send order: later touches first, then the zone whose window closes first (one cursor serves mixed zones, so batch order may only act inside a zone), then lowest batch number (unnumbered last), then lower-risk mail host, then approval time."""
+    b = t["leads"].get("batch_no")
+    return (-t["touch_no"], window_end(now, t["leads"].get("tz")), b if b is not None else float("inf"), _email_risk(t), t["approved_at"] or "")
+
+
 def schedule_approved(db, mailbox: dict, now: datetime, settings: Settings, rng: random.Random | None = None, anytime: bool = False) -> int:
     """Approved -> scheduled in spaced slots (2-5 minutes apart, per mailbox) in the lead's morning window, while today's allowance has room. Follow-ups first."""
     rng, now = rng or random.Random(), now.astimezone(timezone.utc)
@@ -123,7 +129,7 @@ def schedule_approved(db, mailbox: dict, now: datetime, settings: Settings, rng:
     suppressed, contacted = _blocklists(db)
     last = max([now] + [datetime.fromisoformat(t["send_at"]) for t in _touches(db, mb, "scheduled") if t["send_at"]])
     n = 0
-    for t in sorted(_touches(db, mb, "approved"), key=lambda t: (-t["touch_no"], window_end(now, t["leads"].get("tz")), _email_risk(t), t["approved_at"] or "")):  # earliest-closing window first (one cursor serves mixed zones, so risk may only reorder inside a zone), then lower-risk mail hosts first
+    for t in sorted(_touches(db, mb, "approved"), key=lambda t: _order(t, now)):  # earliest-closing window first (one cursor serves mixed zones, so risk may only reorder inside a zone), then lower-risk mail hosts first
         if room <= 0:
             break
         lead = t["leads"]
