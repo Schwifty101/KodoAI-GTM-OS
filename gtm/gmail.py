@@ -115,8 +115,27 @@ def thread_messages(svc, thread_id: str) -> list[dict]:
     return [parse_message(m) for m in t.get("messages", [])]
 
 
+def inbound_thread_ids(svc, address: str, since: int) -> set[str]:
+    """Threads that got mail from anyone but the mailbox itself since the epoch second `since`: one list query (5 units a page) instead of one threads.get (10 units) per sent thread."""
+    out, token = set(), None
+    while True:
+        kw = {"userId": "me", "q": f"after:{since} -from:{address}", "includeSpamTrash": True, "maxResults": 500, **({"pageToken": token} if token else {})}
+        r = svc.users().messages().list(**kw).execute(num_retries=6)
+        out |= {m["threadId"] for m in r.get("messages", [])}
+        if not (token := r.get("nextPageToken")):
+            return out
+
+
+_bounce_cache: dict[str, dict] = {}  # message id -> parsed bounce: a notice is fetched once per worker run, not every tick
+
+
 def recent_bounces(svc, days: int = 7) -> list[dict]:
     """Delivery-failure notices often arrive outside the original thread, so search for them."""
     q = f"from:(mailer-daemon OR postmaster) newer_than:{days}d"
-    ids = svc.users().messages().list(userId="me", q=q).execute(num_retries=6).get("messages", [])  # same quota-403 retry as thread_messages
-    return [parse_message(svc.users().messages().get(userId="me", id=i["id"], format="full").execute(num_retries=6)) for i in ids]
+    ids = [i["id"] for i in svc.users().messages().list(userId="me", q=q).execute(num_retries=6).get("messages", [])]  # same quota-403 retry as thread_messages
+    for i in ids:
+        if i not in _bounce_cache:
+            _bounce_cache[i] = parse_message(svc.users().messages().get(userId="me", id=i, format="full").execute(num_retries=6))
+    for i in set(_bounce_cache) - set(ids):
+        del _bounce_cache[i]
+    return [_bounce_cache[i] for i in ids]

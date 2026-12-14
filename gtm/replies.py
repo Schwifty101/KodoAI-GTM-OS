@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import re
+import time
 from collections import Counter
 
 from gtm.costs import spend_context
 from gtm.db import fetch_all
-from gtm.gmail import recent_bounces, thread_messages
+from gtm.gmail import inbound_thread_ids, recent_bounces, thread_messages
 from gtm.status import Status
 
 KINDS = {"positive", "negative", "other"}
@@ -112,17 +113,25 @@ def _classify_for(m: dict, llm, lead_id: str) -> str:
         return classify_reply(m, llm)
 
 
-def run_replies(db, gmail_for, llm, thread_messages=thread_messages, recent_bounces=recent_bounces, mailbox_id: str | None = None) -> dict[str, int]:
+_last_ok: dict[str, float] = {}  # mailbox id -> start of its last complete read; empty after a restart, so the first pass reads every thread
+_last_full: dict[str, float] = {}  # mailbox id -> start of its last read of EVERY thread
+FULL_EVERY = 86400  # a reply Gmail's search missed is found within a day by a full read
+
+
+def run_replies(db, gmail_for, llm, thread_messages=thread_messages, recent_bounces=recent_bounces, inbound_threads=inbound_thread_ids, mailbox_id: str | None = None) -> dict[str, int]:
     counts: Counter = Counter()
     for mb in db.table("mailboxes").select("*").execute().data:
         if mailbox_id and mb["id"] != mailbox_id:
             continue
         svc = gmail_for(mb["address"])
+        started, since = time.time(), _last_ok.get(mb["id"])
+        full = not since or started - _last_full.get(mb["id"], 0) >= FULL_EVERY
+        changed = None if full else inbound_threads(svc, mb["address"], int(since) - 3600)  # warm: only threads with new inbound mail (an hour of overlap); None = read all
         active = {l["id"]: l for l in fetch_all(lambda: db.table("leads").select("id,owner_email").eq("mailbox_id", mb["id"]).eq("status", Status.SENT.value).order("id"))}
         for lead_id in list(active):
             sent = db.table("touches").select("gmail_thread_id").eq("lead_id", lead_id).eq("status", "sent").order("touch_no").execute().data
             threads = list(dict.fromkeys(t["gmail_thread_id"] for t in sent if t["gmail_thread_id"]))  # every sent touch's thread, not just the latest
-            inbound = [m for tid in threads for m in thread_messages(svc, tid) if mb["address"].lower() not in m["from"].lower()]
+            inbound = [m for tid in threads if changed is None or tid in changed for m in thread_messages(svc, tid) if mb["address"].lower() not in m["from"].lower()]
             if not inbound:
                 continue
             ranked = sorted(((_classify_for(m, llm, lead_id), m) for m in inbound), key=lambda km: PRIORITY[km[0]])  # stable: bounce, opt-out, then a real reply, then auto-reply
@@ -143,4 +152,7 @@ def run_replies(db, gmail_for, llm, thread_messages=thread_messages, recent_boun
                     if policy:
                         counts["policy_block"] += 1
                     active.pop(lead_id)
+        if full:
+            _last_full[mb["id"]] = started
+        _last_ok[mb["id"]] = started  # only after the whole read worked: a failed pass is repeated over the same window
     return dict(counts)

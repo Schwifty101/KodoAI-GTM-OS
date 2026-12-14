@@ -267,7 +267,7 @@ def _is_auth_failure(e: Exception) -> bool:
 
 
 def _is_fixture(mb: dict) -> bool:
-    """DB tests insert @example.com mailboxes into the real table; the live worker must never read or pause them (no Gmail token exists for them)."""
+    """DB tests insert @example.com mailboxes into the real table; the live worker (skip_fixtures=True) must never read or pause them (no Gmail token exists for them)."""
     return mb["address"].lower().endswith("@example.com")
 
 
@@ -276,7 +276,7 @@ def _holiday(db, now: datetime) -> bool:
     return bool(a and b) and a <= now.astimezone(ZoneInfo("America/Chicago")).date().isoformat() <= b
 
 
-def send_tick(db, gmail_for, llm, now: datetime | None = None, settings: Settings | None = None, force: bool = False, anytime: bool = False, mailbox_id: str | None = None, **fetchers) -> dict:
+def send_tick(db, gmail_for, llm, now: datetime | None = None, settings: Settings | None = None, force: bool = False, anytime: bool = False, mailbox_id: str | None = None, skip_fixtures: bool = False, **fetchers) -> dict:
     """One scheduler pass: read replies and bounces first (a lead who said stop is cancelled before it can send), then per unpaused mailbox auto-pause, schedule, send. Does nothing while sending is off unless forced (terminal `send --confirm`)."""
     s, now = settings or get_settings(), (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     clear_cache()  # Pause must bite now, not after the settings cache expires
@@ -286,7 +286,7 @@ def send_tick(db, gmail_for, llm, now: datetime | None = None, settings: Setting
     bad0 = _bad_tz
     out: dict = {"replies": Counter(), "scheduled": 0, "send": Counter()}
     for mb in db.table("mailboxes").select("*").execute().data:
-        if mb["paused"] or (mailbox_id and mb["id"] != mailbox_id) or _is_fixture(mb):
+        if mb["paused"] or (mailbox_id and mb["id"] != mailbox_id) or (skip_fixtures and _is_fixture(mb)):
             continue
         last = mb.get("replies_checked_at")
         try:

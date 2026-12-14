@@ -872,3 +872,16 @@ def test_holiday_pause_blocks_schedule_and_send(world):
     out = _tick(db, gm, sets={"send_pause_from": "2026-11-01", "send_pause_to": "2026-12-31"})  # NOW is inside the range
     assert out.get("holiday") == 1 and out["scheduled"] == 0 and out["send"] == {} and gm.sent == []
     assert _status(db, l["id"]) == "approved"
+
+
+@pytest.mark.db
+def test_live_worker_skips_example_dot_com_fixture_mailboxes(world):
+    db, bid, mb = world
+    (l,) = make_leads(db, bid, mb, 1, touch_status="approved", tz="America/Chicago")
+
+    class Gm:
+        sent = []
+
+    out = _tick(db, Gm(), skip_fixtures=True)
+    assert out["scheduled"] == 0 and out["replies"] == {} and _status(db, l["id"]) == "approved"
+    # not asserting `paused`: until this fix is deployed the live VM worker pauses the fixture mailbox itself, which is the bug this skip removes

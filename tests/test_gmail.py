@@ -202,3 +202,61 @@ def test_scopes_include_gmail_modify():
     from gtm.gmail import SCOPES
 
     assert "https://www.googleapis.com/auth/gmail.modify" in SCOPES
+
+
+class _Ret:
+    def __init__(self, out):
+        self.out = out
+
+    def execute(self, num_retries=0):
+        return self.out
+
+
+class QuotaGmail:
+    """Counts Gmail calls and their quota units (list 5, messages.get 5, threads.get 10)."""
+
+    COST = {"list": 5, "get_msg": 5, "get_thread": 10}
+
+    def __init__(self, pages=None, bounce_ids=()):
+        self.calls, self.pages, self.bounce_ids, self._res = [], pages or [{"messages": []}], list(bounce_ids), None
+
+    def users(self):
+        return self
+
+    def messages(self):
+        self._res = "msg"
+        return self
+
+    def list(self, **kw):
+        self.calls.append(("list", kw))
+        q = kw.get("q", "")
+        if q.startswith("from:(mailer-daemon"):
+            return _Ret({"messages": [{"id": i} for i in self.bounce_ids]})
+        return _Ret(self.pages[int(kw.get("pageToken", 0))])
+
+    def get(self, **kw):
+        self.calls.append(("get_msg", kw))
+        return _Ret({"payload": {"mimeType": "text/plain", "headers": [{"name": "From", "value": "mailer-daemon@x"}], "body": {"data": _b64(kw["id"])}}})
+
+    def units(self):
+        return sum(self.COST[n] for n, _ in self.calls)
+
+
+def test_inbound_thread_ids_is_one_cheap_list_query_that_follows_pages():
+    from gtm.gmail import inbound_thread_ids
+
+    svc = QuotaGmail(pages=[{"messages": [{"id": "a", "threadId": "t1"}], "nextPageToken": "1"}, {"messages": [{"id": "b", "threadId": "t2"}, {"id": "c", "threadId": "t1"}]}])
+    assert inbound_thread_ids(svc, "me@kodoai.xyz", 1000) == {"t1", "t2"}
+    q = svc.calls[0][1]["q"]
+    assert "after:1000" in q and "-from:me@kodoai.xyz" in q and svc.calls[0][1]["includeSpamTrash"] is True
+    assert svc.units() == 10  # two list pages, no threads.get
+
+
+def test_recent_bounces_fetches_each_bounce_message_only_once():
+    import gtm.gmail as g
+
+    g._bounce_cache.clear()
+    svc = QuotaGmail(bounce_ids=["m1", "m2"])
+    assert [b["body"] for b in g.recent_bounces(svc)] == ["m1", "m2"] and svc.units() == 15
+    svc2 = QuotaGmail(bounce_ids=["m1", "m2", "m3"])
+    assert [b["body"] for b in g.recent_bounces(svc2)] == ["m1", "m2", "m3"] and svc2.units() == 10  # list + the one new message

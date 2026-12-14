@@ -366,3 +366,50 @@ def test_in_thread_policy_bounce_is_detected(pworld):
     threads = {"thread-0": [own, msg(POLICY_DSN, subject="Delivery Status Notification (Failure)", frm=DAEMON)], "thread-1": [own], "thread-2": [own]}
     assert _bounce_run(db, mb, None, threads) == {"bounce": 1, "policy_block": 1}
     assert [r["domain"] for r in _policy_rows(db)] == ["glow0.com"]
+
+
+@pytest.mark.db
+def test_a_warm_read_opens_only_threads_with_new_inbound_mail(world):
+    import gtm.replies as r
+
+    db, leads, mb = world
+    r._last_ok.pop(mb["id"], None)
+    own = msg("Hi", frm="Soban <pytest-rep@example.com>")
+    threads = {"thread-0": [own], "thread-1": [own], "thread-2": [own]}
+    opened = []
+
+    def tm(svc, tid):
+        opened.append(tid)
+        return threads[tid]
+
+    asked = []
+    run = lambda changed: run_replies(db, lambda addr: object(), lambda s, p: {"kind": "other"}, thread_messages=tm, recent_bounces=lambda svc: [],
+                                      inbound_threads=lambda svc, addr, since: asked.append(since) or changed, mailbox_id=mb["id"])
+    run(set())
+    assert sorted(opened) == ["thread-0", "thread-1", "thread-2"] and asked == []  # first pass after a restart reads everything
+    opened.clear()
+    assert run(set()) == {} and opened == [] and len(asked) == 1  # nothing new: no thread is opened
+    threads["thread-0"] = [own, msg("please remove me")]
+    assert run({"thread-0"}) == {"opt_out": 1} and opened == ["thread-0"]
+    assert state(db, leads[0])[0] == "unsubscribed" and state(db, leads[1])[0] == "sent"
+
+
+@pytest.mark.db
+def test_a_full_read_repeats_every_day(world, monkeypatch):
+    import gtm.replies as r
+
+    db, leads, mb = world
+    r._last_ok.pop(mb["id"], None)
+    r._last_full.pop(mb["id"], None)
+    opened = []
+    own = msg("Hi", frm="Soban <pytest-rep@example.com>")
+    run = lambda: run_replies(db, lambda addr: object(), lambda s, p: {"kind": "other"}, thread_messages=lambda svc, tid: opened.append(tid) or [own],
+                              recent_bounces=lambda svc: [], inbound_threads=lambda svc, addr, since: set(), mailbox_id=mb["id"])
+    run()
+    n = len(opened)
+    opened.clear()
+    run()
+    assert opened == []  # warm and nothing new
+    r._last_full[mb["id"]] -= r.FULL_EVERY + 1
+    run()
+    assert len(opened) == n  # a day later every thread is read again
