@@ -7,7 +7,7 @@ import { DisplaySettings } from "./DisplaySettings";
 
 const GROUPS = [
   { id: "pipeline", label: "Pipeline", links: [["/", "Home"], ["/leads", "Leads"], ["/review", "Review leads"], ["/drafts", "Drafts"], ["/send", "Send"], ["/replies", "Replies"]] },
-  { id: "operate", label: "Operate", links: [["/scrape", "Scraping"], ["/batches", "Batches"], ["/outreach", "Outreach"], ["/metrics", "Metrics"], ["/settings", "Settings"]] },
+  { id: "operate", label: "Operate", links: [["/scrape", "Scraping"], ["/batches", "Batches"], ["/sheet", "Google Sheet"],["/outreach", "Outreach"], ["/metrics", "Metrics"], ["/settings", "Settings"]] },
 ];
 
 /** Left sidebar on wide screens, a Menu button over a top bar below 900px (see globals.css). The current page is bold with a bar at its left edge and aria-current. */

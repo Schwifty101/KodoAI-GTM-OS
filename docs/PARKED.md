@@ -76,9 +76,9 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 
 ## Data sources and pages
 
-### 11. The /sheet page in the web UI (from the old NEXT-sheet-page note)
+### 11. The /sheet page in the web UI (DONE 2026-12-15, built on branch worktree-agent-aa92eaad1fd9173ca)
 - What: a page for the sheet. It would show an import dry run in the browser, sync of changed rows, the Queue status, colour write-back preview and the switches in one place.
-- Today: no sheet page folder exists under web/app (checked 2026-12-13). All of this works from the CLI and the Settings page.
+- Done: `/sheet` in the nav shows the switches (edit in place), import and sync Preview/Apply, Queue counts (waiting, verified, failed from `sheet_rows`; pasted count from the last queue Preview), colour Preview/Apply and recent sheet jobs. It reuses `PreviewApply`, so the Settings block and this page share one Preview. Not built: accept or ignore per changed row, queue reorder, a colour write log.
 - Why parked: the owner deferred it on 2026-11-17 until the OS was complete. If built it needs its own `verify_*.mts` script, like /scrape and /batches.
 - Design: [spec plan 5](superpowers/specs/2026-11-17-plan5-sheet-import-and-manual-queue-design.md).
 

@@ -4,6 +4,9 @@ Last checked: 2026-12-14
 
 This is the only doc that holds live numbers. Every number below was read on 2026-12-14 (about 02:50 in Karachi, 21:50 UTC on 2026-12-13) from the database, the VM or the provider account. Do not copy these numbers into other docs. Re-read them and change the date.
 
+## Web pages
+- 2026-12-15: `/sheet` page added (sheet switches, import and sync, Queue counts, colours, recent sheet jobs). Built, not yet deployed to Vercel.
+
 ## Leads by status (3,021 in all)
 - no_buyer 1,232
 - rejected 1,266
