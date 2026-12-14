@@ -72,3 +72,8 @@ def test_over_cap_raises_and_makes_no_call(monkeypatch):
 def test_out_of_credits():
     with pytest.raises(sm.OutOfCredits):
         sm.serper_maps("q", post=lambda *a, **k: Resp({"message": "Not enough credits"}, 400))
+
+
+def test_page_raw_counts_places_before_the_website_filter():
+    page = sm.serper_maps("q", post=lambda url, **kw: Resp({"places": [PLACE] + [{**PLACE, "placeId": f"x{i}", "website": None} for i in range(19)]}))
+    assert len(page) == 1 and page.raw == 20  # a full page of 20 that mostly lacks websites still counts as full

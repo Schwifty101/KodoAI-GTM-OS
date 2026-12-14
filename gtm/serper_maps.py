@@ -16,6 +16,11 @@ QUERIES = ["med spa", "aesthetics clinic", "botox", "medical spa", "laser hair r
 _CITY_STATE = re.compile(r",\s*([^,]+),\s*([A-Z]{2})\s+\d{5}(?:-\d{4})?(?:,|$)")
 
 
+class Page(list):
+    """Usable items of one call. `raw` is how many places Google returned before the no-website filter: that, not len(), says whether the page was full."""
+    raw = 0
+
+
 class OutOfCredits(RuntimeError):
     pass
 
@@ -46,7 +51,10 @@ def serper_maps(query: str, post=None) -> list[dict]:
     if r.status_code == 400 and "credits" in str(r.json().get("message", "")).lower():
         raise OutOfCredits("Serper has no credits left")
     r.raise_for_status()
-    return [i for p in r.json().get("places") or [] if (i := to_apify_item(p))]
+    places = r.json().get("places") or []
+    page = Page(i for p in places if (i := to_apify_item(p)))
+    page.raw = len(places)
+    return page
 
 
 def run_serper(inp: dict) -> tuple[list[dict], None]:

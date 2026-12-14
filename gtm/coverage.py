@@ -153,7 +153,7 @@ def run_walk(db, run_actor, tiles: int, queries: list[str] | None = None, max_pl
             def counted(inp):
                 nonlocal n
                 items, usd = run_actor(inp)
-                n = len(items)
+                n = getattr(items, "raw", len(items))  # Serper drops no-website places: its raw page size says if the page was full
                 return items, usd
 
             full = True

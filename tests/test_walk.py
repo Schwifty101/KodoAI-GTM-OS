@@ -182,3 +182,18 @@ def test_serper_provider_uses_own_gate_and_logs_credits(db, monkeypatch):
     b = tile(db)["scrape_batch_id"]
     rows = db.table("cost_log").select("provider,units,usd").eq("batch_id", b).execute().data
     assert rows == [{"provider": "serper_maps", "units": 3, "usd": None}]
+
+
+@pytest.mark.db
+def test_serper_full_page_with_few_websites_still_tries_the_next_wording(db, monkeypatch):
+    from gtm.serper_maps import Page
+
+    monkeypatch.setattr("gtm.coverage.budget.require", lambda *a, **k: None)
+    calls = []
+    def run(inp):
+        calls.append(inp["searchStringsArray"][0])
+        page = Page([{"placeId": f"TEST_p{len(calls)}", "title": "x", "state": "Texas"}])
+        page.raw = 20  # 20 places came back, 19 had no website
+        return page, None
+    run_walk(db, run, 1, provider="serper")
+    assert len(calls) > 1
