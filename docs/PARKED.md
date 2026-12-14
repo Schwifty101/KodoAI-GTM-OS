@@ -30,14 +30,16 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 
 ## Email checks and sending
 
-### 4. Flip zb_gate_mode from shadow to enforce
+### 4. Flip zb_gate_mode from shadow to enforce (moot since 2026-12-14)
+- Moot: `nb_enabled` is false, so `select` and the send re-check ignore `zb_gate_mode` and ZeroBounce alone decides (checked in `gtm/select.py` and `gtm/send.py`, and in the stored settings, 2026-12-15). The flip only matters if the owner sets `nb_enabled` back to true.
 - What: in enforce mode a lead needs ZeroBounce `valid` and NeverBounce not `invalid` or `disposable`. In shadow mode the old NeverBounce rule decides and ZeroBounce is only logged. Hard negatives block in both modes.
 - Why parked: wait for about a week of shadow data first. Today the setting is shadow (the default; nothing stored).
 - Review: about a week after shadow data starts to collect. ZeroBounce was saved on only 6 leads on 2026-12-13.
 - Decides: owner. Do not flip it without his yes.
 - Links: [spec bounce rate v2](superpowers/specs/2026-12-10-bounce-rate-v2-design.md), [superpowers index](superpowers/INDEX.md).
 
-### 5. Save the bounce type on touches
+### 5. Save the bounce type on touches (done 2026-12-15, owner approved)
+- Done: migration 0025 adds `touches.bounce_kind` (`address` or `policy`). `apply_reply` sets it on the sent touch with the outcome. Older bounces stay empty. The old text below is the original problem.
 - What: record whether a bounce was 5.1.1 (bad address) or 5.7.1 (policy block) on the touch. Today a 5.7.1 bounce writes a policy-block suppression row for the domain, but the touch has no bounce-type column (checked in the touches columns on 2026-12-13).
 - Why parked: not built. Owner decision pending. It needs a migration and the owner's yes.
 - Decides: owner.
@@ -54,13 +56,14 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 ### 8. Retry scheduler for named-owner no_buyer leads
 - What: a daily tick that retries enrich for leads that have a named owner but no verified email. Design discussed: a `last tried` date column on leads, a daily tick, a default gap of 30 days. Measure the first pass of about 700 leads first. If under 3 percent are found, use a 60 day gap and stop after 2 tries.
 - Today (2026-12-13): 829 no_buyer leads have an owner name. A manual Retry later button exists on /batches. The scheduler and the column are not built (leads has no such column).
+- Not the same as `recover-zb` (2026-12-14, 77 kept enriched), which only rechecked leads whose email Hunter rejected. The 636 named owners with no email at all were not retried; only a manual retry (Retry later, or `enrich --retry-no-buyer --named-only`) covers them.
 - Why parked: on hold by the owner on 2026-12-12. Needs a migration and the owner's yes.
 - Decides: owner.
 
 ### 9. Recontact (recontact_on)
 - What: send round 2 and 3 to contacts who did not reply after 60 days. Built, deployed, off by default.
 - Today: recontact_on is off.
-- Why parked: the owner decides when. The owner also has to decide the email footer first (opt-out line and postal address are empty on purpose).
+- Why parked: owner decided 2026-12-15: stays off until there is a viable result (a reply or a paying client). The owner also has to decide the email footer first (opt-out line and postal address are empty on purpose).
 - Rules: see CLAUDE.md, Recontact.
 - Links: [spec recontact](superpowers/specs/2026-11-26-recontact-policy-design.md), [runbook](runbooks/cloud-runner.md).
 

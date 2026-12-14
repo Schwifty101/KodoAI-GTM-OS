@@ -91,7 +91,7 @@ def apply_reply(db, lead_id: str, kind: str, sender: str | None = None, policy: 
     db.table("touches").update({"status": "cancelled"}).eq("lead_id", lead_id).in_("status", ["drafted", "held", "edited", "approved", "scheduled"]).execute()
     last = db.table("touches").select("id").eq("lead_id", lead_id).eq("status", "sent").order("touch_no", desc=True).limit(1).execute().data
     if last:
-        db.table("touches").update({"outcome": kind}).eq("id", last[0]["id"]).execute()
+        db.table("touches").update({"outcome": kind, **({"bounce_kind": "policy" if policy else "address"} if kind == "bounce" else {})}).eq("id", last[0]["id"]).execute()
     status = {"opt_out": Status.UNSUBSCRIBED, "bounce": Status.BOUNCED}.get(kind, Status.REPLIED)
     db.table("leads").update({"status": status.value}).eq("id", lead_id).execute()
     if kind in {"opt_out", "negative"}:

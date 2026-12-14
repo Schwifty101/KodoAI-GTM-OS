@@ -336,6 +336,15 @@ def _bounce_run(db, mb, body, threads=None):
 
 
 @pytest.mark.db
+@pytest.mark.parametrize("policy,kind", [(False, "address"), (True, "policy")])
+def test_a_bounce_saves_its_kind_on_the_sent_touch(pworld, policy, kind):
+    db, leads, _ = pworld
+    apply_reply(db, leads[0]["id"], "bounce", policy=policy)
+    _, ts = state(db, leads[0])
+    assert ts[1]["outcome"] == "bounce" and ts[1]["bounce_kind"] == kind
+
+
+@pytest.mark.db
 def test_policy_bounce_suppresses_the_address_and_the_domain(pworld):
     db, leads, mb = pworld
     assert _bounce_run(db, mb, POLICY_550) == {"bounce": 1, "policy_block": 1}

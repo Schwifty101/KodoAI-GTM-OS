@@ -55,7 +55,7 @@ KodoAI GTM OS for med spa outreach. Current state and numbers: `docs/STATE.md`. 
 - `--sheet-id ID` (import-sheet, sheet-format, sheet-queue, sheet-paint) rehearses on a copy without saving it. `import-sheet --confirm --sheet-id COPY` still writes real leads, so rehearse that as a dry run only.
 - Order for a sheet batch: `import-sheet --confirm`, `clean`, `verify-sheet --confirm` (before enrich), `enrich`, `signals`, `select`.
 - Gates still hard: the first colour paint, the first Queue-tab write, the `sheets-token` secret and the VM deploy. See `docs/runbooks/cloud-runner.md`.
-- Migrations 0001 to 0024 are applied (psql via the Tokyo pooler; each new one needs the owner's yes; see `docs/HANDOFF.md` section 3).
+- Migrations 0001 to 0025 are applied (psql via the Tokyo pooler; each new one needs the owner's yes; see `docs/HANDOFF.md` section 3).
 
 ### Autopilot
 - Code `gtm/autopilot.py`, runs on the worker tick every loop, card on `/batches`.
