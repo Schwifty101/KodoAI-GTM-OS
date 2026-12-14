@@ -260,6 +260,11 @@ def _is_auth_failure(e: Exception) -> bool:
     return isinstance(e, RefreshError) or (isinstance(e, HttpError) and e.resp.status == 401) or (isinstance(e, RuntimeError) and str(e).startswith("Gmail token"))
 
 
+def _holiday(db, now: datetime) -> bool:
+    a, b = setting("send_pause_from", db), setting("send_pause_to", db)
+    return bool(a and b) and a <= now.astimezone(ZoneInfo("America/Chicago")).date().isoformat() <= b
+
+
 def send_tick(db, gmail_for, llm, now: datetime | None = None, settings: Settings | None = None, force: bool = False, anytime: bool = False, mailbox_id: str | None = None, **fetchers) -> dict:
     """One scheduler pass: read replies and bounces first (a lead who said stop is cancelled before it can send), then per unpaused mailbox auto-pause, schedule, send. Does nothing while sending is off unless forced (terminal `send --confirm`)."""
     s, now = settings or get_settings(), (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
@@ -289,6 +294,9 @@ def send_tick(db, gmail_for, llm, now: datetime | None = None, settings: Setting
             continue
         if _auto_pause(db, mb, now, s):
             out["paused"] = out.get("paused", 0) + 1
+            continue
+        if _holiday(db, now):
+            out["holiday"] = 1
             continue
         db.table("mailboxes").update({"allowance_today": today_allowance(db, mb, now.date(), s), "allowance_date": now.date().isoformat()}).eq("id", mb["id"]).execute()  # the Send page shows this, not its own formula
         respread_stale(db, mb, now)

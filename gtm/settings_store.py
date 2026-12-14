@@ -28,6 +28,7 @@ DEFAULTS: dict[str, bool | int | float | str | dict | list] = {
     "walk_yield_order": True,  # claim pending tiles by smoothed yield, not plain seq
     "clean_category_strict": True,  # reject name-only med spa matches without the Medical spa category
     "send_anytime": False,  # REHEARSAL ONLY: ignores the Mon-Fri 7-11 window. Leave off for real sending.
+    "send_pause_from": "", "send_pause_to": "",  # holiday pause, inclusive ISO dates (Chicago day); replies are still read, nothing is scheduled or sent
     "sending_on": False,  # Plan 4: Start sending turns it on, Pause or an auto-pause turns it off
     # Plan 5: sheet import and manual queue
     "sheet_id": "", "sheet_queue_size": 5, "sheet_queue_on": False, "sheet_queue_hour_utc": 13,
@@ -56,6 +57,11 @@ def _ok(key: str, v: Any) -> bool:
         return isinstance(v, int) and v >= 1  # a stored 0 or negative must never lift every cooldown
     if isinstance(d, float):
         return isinstance(v, (int, float))
+    if key in ("send_pause_from", "send_pause_to"):
+        try:
+            return isinstance(v, str) and (v == "" or bool(date.fromisoformat(v)))
+        except ValueError:
+            return False
     if key in ("credit_end_date", "credit_balance_as_of"):
         try:
             return isinstance(v, str) and bool(date.fromisoformat(v))
