@@ -208,6 +208,30 @@ def test_autopilot_tick_runs_after_the_other_ticks_and_survives_their_failure(mo
     assert "paint tick failed" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("where", ["run_one", "requeue_stale"])
+def test_a_dropped_connection_in_the_poll_loop_does_not_kill_the_worker(monkeypatch, capsys, where):
+    """Dec 16 2026: a Supabase ConnectionTerminated inside claim() crashed the whole process."""
+    calls = []
+
+    def flaky(db):
+        calls.append(where)
+        if len(calls) == 1:
+            raise ConnectionError("ConnectionTerminated")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(worker.threading, "Thread", lambda **kw: type("T", (), {"start": lambda s: None})())
+    monkeypatch.setattr(worker, "get_db", lambda: object())
+    monkeypatch.setattr(worker.signal, "signal", lambda *a: None)
+    monkeypatch.setattr(worker.time, "sleep", lambda s: None)
+    for name in ("tick", "queue_tick", "paint_tick", "autopilot_tick"):
+        monkeypatch.setattr(worker, name, lambda db: None)
+    monkeypatch.setattr(worker, "requeue_stale", flaky if where == "requeue_stale" else lambda db: None)
+    monkeypatch.setattr(worker, "run_one", flaky if where == "run_one" else lambda db: None)
+    worker.main()
+    assert len(calls) == 2  # survived the first failure, looped again
+    assert "worker loop failed: ConnectionError" in capsys.readouterr().out
+
+
 def test_send_loop_survives_an_exception(monkeypatch):
     calls = []
 

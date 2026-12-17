@@ -106,15 +106,19 @@ def main(poll_seconds: int = 15) -> None:
     threading.Thread(target=send_loop, daemon=True).start()
     try:
         while True:
-            if time.monotonic() - last_sweep > 300:
-                requeue_stale(db)
-                last_sweep = time.monotonic()
-            for name, fn in (("walk", tick), ("queue", queue_tick), ("paint", paint_tick), ("autopilot", autopilot_tick)):
-                try:
-                    fn(db)
-                except Exception as e:  # a schedule error must never stop the loop or the later ticks
-                    print(f"{name} tick failed: {type(e).__name__}: {e}")
-            if not run_one(db):
+            try:
+                if time.monotonic() - last_sweep > 300:
+                    requeue_stale(db)
+                    last_sweep = time.monotonic()
+                for name, fn in (("walk", tick), ("queue", queue_tick), ("paint", paint_tick), ("autopilot", autopilot_tick)):
+                    try:
+                        fn(db)
+                    except Exception as e:  # a schedule error must never stop the loop or the later ticks
+                        print(f"{name} tick failed: {type(e).__name__}: {e}")
+                if not run_one(db):
+                    time.sleep(poll_seconds)
+            except Exception as e:  # a dropped Supabase connection in claim/requeue crashed the process on 2026-12-16; retry next poll (a job left running goes stale and is requeued)
+                print(f"worker loop failed: {type(e).__name__}: {e}")
                 time.sleep(poll_seconds)
     except KeyboardInterrupt:
         pass
