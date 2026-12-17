@@ -56,7 +56,7 @@ This is the only doc that holds live numbers. Numbers were read from the databas
 - Restart after the pause (owner plan): a softer ramp. Set `ramp_start` (10 to 15) AND run `mailbox unpause` to reset `ramp_from`. A pause alone does not restart the ramp.
 - cap_microsoft_day: default 8, not stored (built 2026-12-17). Caps first emails per day to Microsoft-hosted leads.
 - ramp_start: default 0 (use the built-in 20), not stored (built 2026-12-17).
-- Built 2026-12-17, uncommitted, NOT deployed to the VM: the two settings above, and `select` skipping consumer Outlook, Hotmail, Live and MSN addresses (`consumer_microsoft`).
+- Built 2026-12-17, committed (fdd2a6a) and deployed to the VM: the two settings above, and `select` skipping consumer Outlook, Hotmail, Live and MSN addresses (`consumer_microsoft`).
 - autopilot_on: on. State: "paused: daily cap". Limit: $45. Started 2026-12-12 16:54 UTC.
 - walk_schedule_enabled: on. walk_tiles_per_run: 8.
 - sheet_queue_on: on. sheet_queue_size: 1000. sheet_writeback_on: on.
@@ -72,11 +72,11 @@ This is the only doc that holds live numbers. Numbers were read from the databas
 - 0001 to 0025 are applied. Checked from the columns and data: `nb_result` and the 0022 columns, `zb_status` (0023), `mail_host` (0024), `touches.bounce_kind` (0025, checked in the database 2026-12-17), and touches tagged `outcome` (0021).
 
 ## VM (gtm-worker, us-west1-b)
-- Service gtm-worker: active (read 2026-12-17). Running since 2026-12-17 05:53 UTC (the last deploy). VM is RUNNING.
-- The deployed `gtm/` files match git HEAD aafbd0c (checked by checksum for send, select, neverbounce, recover, enrich, settings_store and cli). The uncommitted 2026-12-17 changes (`ramp_start`, `cap_microsoft_day`, consumer Outlook skip) are not on the VM; the VM's `settings_store.py` has no `cap_microsoft_day` yet.
+- Service gtm-worker: active (read 2026-12-17). Running since 2026-12-17 16:13 UTC (the last deploy, commit fdd2a6a). VM is RUNNING.
+- The deployed `gtm/` files match git HEAD fdd2a6a (checked by checksum for send, select, neverbounce, recover, enrich, settings_store and cli), including `ramp_start`, `cap_microsoft_day` and the consumer Outlook skip. The deploy ran with no job or scheduled send open.
 - The 4 Apify secrets (APIFY_API_KEY, _2, _3, _4) hold the rotated keys (new versions added 2026-12-14); on the VM all 4 work.
 - Secrets in Secret Manager: 24 (2026-12-17).
-- CI: GitHub Actions CI passed on the latest runs, through aafbd0c (2026-12-17). The last Deploy web run read was 2026-12-14 22:31 UTC (success, commit 0cd4caf, nav link).
+- CI and Deploy web passed on fdd2a6a (2026-12-17). The last Deploy web run read was 2026-12-14 22:31 UTC (success, commit 0cd4caf, nav link).
 
 ## Provider balances (read-only account calls; Serper, ZeroBounce and NeverBounce 2026-12-17, the rest 2026-12-14)
 - Hunter (4 keys): key 1 used 50 of 50 (resets 2027-01-02). Key 2 used 50 of 50 (resets 2026-12-15). Key 3 is plan Starter, used 434.5 of 2,000 (resets 2027-01-03). Key 4 used 32 of 50 (resets 2027-01-06).

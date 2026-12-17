@@ -20,7 +20,7 @@ Facts verified 2026-11-12 unless marked otherwise (VM spec and Python re-read 20
 | Python | 3.14.10 on the VM (pinned by `UV_PYTHON=3.14` in `deploy/deploy.sh`), same minor as the Mac |
 | gcloud (Mac) | 593.0.0 via Homebrew, logged in as the owner account |
 
-VM deploy note (2026-12-17): the VM runs committed HEAD aafbd0c (deployed 2026-12-17 05:53 UTC; the holiday pause code is on it). It does not have the uncommitted `ramp_start`, `cap_microsoft_day` and consumer Outlook skip changes until they are committed and `bash deploy/deploy.sh gtm-worker us-west1-b` is run with the queue idle.
+VM deploy note (2026-12-17): the VM runs committed HEAD fdd2a6a (deployed 2026-12-17 16:13 UTC, queue idle). It has the holiday pause, `ramp_start`, `cap_microsoft_day` and the consumer Outlook skip.
 
 Migration 0009 (`jobs.heartbeat_at`) is applied. A running job beats; a job with no heartbeat for 5 minutes is requeued. This replaces the 60-minute stale rule, so more than one worker is now safe.
 
