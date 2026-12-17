@@ -95,10 +95,11 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 
 ### 13. Open Notion leftovers
 - Done 2026-12-17 (owner chose "OS is the send log"): the tracker callout now says the OS is live and Batch03, Batch02 and Batch 01 are history; Step 5 says the OS logs sends and there is no manual log; the two "requirements" lists were renamed "Research notes when ... (private, not email text)". No Batch database row was touched.
-- Still stale on the tracker page: the Quality Gate "After a confirmed send" checklist (hand logging, Campaign Batch Batch03, hand-set follow-up dates); "signal-led" and "relevance-led" words under "Evidence and database fields" and one "run relevance-led more often" bullet; the header "How Batch 03 works"; Batch 03 step 1 still says "US or Canadian" and "day spa" (the OS is US only, no day spas).
+- Also fixed 2026-12-17: the Quality Gate "After a confirmed send" checklist (now says the OS logs the send and sets the Day 3 and Day 7 dates); the "signal-led" and "relevance-led" prose in "Evidence and database fields" and the "run relevance-led more often" bullet (plain words; no Notion property carries those names); the header is now "How outreach works (OS)" and step 1 says US, no day spas.
+- Left as is: the Email Playbooks note on retired signal-led and relevance-led templates (correct history); the Status rules wording "Sent: exact message logged" and "Follow-up Due" (Batch03 status words); the Competitor Library - Batch02 callout.
 - "Operating Rules" (old LinkedIn-agency page, last edited 2026-08-26) was read and left alone: it has none of the OS facts. It says British English; emails use US English.
 - Notion rules: never delete, move or edit rows of the Batch databases. No keys or emails in pages.
-- Decides: owner (say if the leftovers above should be fixed).
+- Decides: owner.
 
 ### 14. kodoai.xyz website check
 - Checked 2026-12-17 (report only; WebFetch summaries of the home page and /med-spa, no browser; only the owner edits the site). Nothing risky found: no named clients, results, pricing or guarantees.
