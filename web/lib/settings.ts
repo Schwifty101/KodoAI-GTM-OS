@@ -37,6 +37,8 @@ export const SETTING_FIELDS: SettingField[] = [
   { key: "send_anytime", label: "REHEARSAL ONLY: send outside the Mon-Fri 7-11 window (leave off for real sending)", type: "bool", group: "Sending", def: false },
   { key: "send_pause_from", label: "Holiday pause from (YYYY-MM-DD, empty = none)", type: "text", group: "Sending", def: "" },
   { key: "send_pause_to", label: "Holiday pause to, inclusive (YYYY-MM-DD)", type: "text", group: "Sending", def: "" },
+  { key: "ramp_start", label: "Ramp start: emails on the first sending day after a ramp restart (0 = built-in 20)", type: "int", group: "Sending", def: 0, min: 0 },
+  { key: "cap_microsoft_day", label: "Max first emails per day to Microsoft-hosted leads (0 = no limit)", type: "int", group: "Sending", def: 8, min: 0 },
   { key: "sending_on", label: "Sending on", type: "bool", group: "Sending", def: false },
   { key: "sheet_id", label: "Google Sheet ID", type: "text", group: "Sheet", def: "" },
   { key: "sheet_queue_size", label: "Leads kept waiting on the Queue tab", type: "int", group: "Sheet", def: 5, min: 0, max: 1000 },

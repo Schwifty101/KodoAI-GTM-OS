@@ -6,7 +6,7 @@ from gtm.scrape import new_batch, place_to_lead
 
 
 def lead(**kw):
-    base = {"place_id": "TEST_x", "name": "Glow Med Spa", "website": "https://glowmedspa.com", "domain": "glowmedspa.com",
+    base = {"place_id": "TEST_x", "name": "Glow Med Spa", "website": "https://zz-test-glow-medspa.com", "domain": "zz-test-glow-medspa.com",
             "state": "Texas", "category": "Medical spa", "categories": ["Medical spa"], "closed": False, "review_count": 50}
     return {**base, **kw}
 
@@ -99,7 +99,7 @@ def status(db, pid):
 @pytest.mark.db
 def test_two_places_same_domain_keep_one_reject_the_other(two_batches):
     db, b1, _ = two_batches
-    put(db, b1, [_item("TEST_a", "Glow Med Spa Katy", "glowmedspa.com", reviews=5), _item("TEST_b", "Glow Med Spa Sugar Land", "glowmedspa.com", reviews=90)])
+    put(db, b1, [_item("TEST_a", "Glow Med Spa Katy", "zz-test-glow-medspa.com", reviews=5), _item("TEST_b", "Glow Med Spa Sugar Land", "zz-test-glow-medspa.com", reviews=90)])
     counts = run_clean(db, b1)
     assert status(db, "TEST_b") == ("cleaned", None)  # more reviews wins
     assert status(db, "TEST_a") == ("rejected", "duplicate_domain")
@@ -109,9 +109,9 @@ def test_two_places_same_domain_keep_one_reject_the_other(two_batches):
 @pytest.mark.db
 def test_domain_already_cleaned_in_an_earlier_batch_is_a_duplicate(two_batches):
     db, b1, b2 = two_batches
-    put(db, b1, [_item("TEST_a", "Glow Med Spa", "glowmedspa.com")])
+    put(db, b1, [_item("TEST_a", "Glow Med Spa", "zz-test-glow-medspa.com")])
     run_clean(db, b1)
-    put(db, b2, [_item("TEST_b", "Glow Med Spa Annex", "glowmedspa.com")])
+    put(db, b2, [_item("TEST_b", "Glow Med Spa Annex", "zz-test-glow-medspa.com")])
     run_clean(db, b2)
     assert status(db, "TEST_b") == ("rejected", "duplicate_domain")
 
@@ -127,7 +127,7 @@ def test_brand_repeated_three_times_in_a_batch_is_a_chain(two_batches):
 @pytest.mark.db
 def test_run_clean_only_touches_scraped_leads_and_is_rerunnable(two_batches):
     db, b1, _ = two_batches
-    put(db, b1, [_item("TEST_a", "Glow Med Spa", "glowmedspa.com")])
+    put(db, b1, [_item("TEST_a", "Glow Med Spa", "zz-test-glow-medspa.com")])
     run_clean(db, b1)
     db.table("leads").update({"status": "enriched"}).eq("place_id", "TEST_a").execute()
     assert run_clean(db, b1) == {}  # nothing scraped left in the batch

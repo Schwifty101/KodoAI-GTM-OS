@@ -1,4 +1,4 @@
-Last checked: 2026-12-14
+Last checked: 2026-12-17
 
 # Parked and on-hold items
 
@@ -23,8 +23,9 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 ### 3. The capacity and rebooking_retention vectors
 - What: Touch 1 text for the other two vectors. Code today has Touch 1 text only for `conversion_recovery` (`TOUCH1_VECTORS` in `gtm/draft.py`).
 - Why parked: the first test uses one vector. Leads on other vectors stay `selected` and show as Skipped on /drafts.
-- Today (2026-12-13): 255 leads have vector conversion_recovery, 14 have capacity, 0 have rebooking_retention.
+- Today (2026-12-17): 22 leads sit `selected` with `no_touch1_text` (21 capacity, 1 rebooking_retention), all approved and unsent, in batches 3 to 8. Conversion_recovery: 312 drafted, 137 sent. One lead (Glow MedSpa, Savannah) was hand-retagged `capacity` to `conversion_recovery` on 2026-12-17 at the owner's request.
 - Review: after the first results.
+- Owner decision 2026-12-17: add vectors only once one vector has enough data; there is one mailbox, so Touch 1 for capacity and rebooking_retention is not modelled yet.
 - Decides: owner.
 - Links: [spec 2026-11-29 Touch 1 rewrite](superpowers/specs/2026-11-29-touch1-rewrite-design.md).
 
@@ -39,13 +40,12 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 - Links: [spec bounce rate v2](superpowers/specs/2026-12-10-bounce-rate-v2-design.md), [superpowers index](superpowers/INDEX.md).
 
 ### 5. Save the bounce type on touches (done 2026-12-15, owner approved)
-- Done: migration 0025 adds `touches.bounce_kind` (`address` or `policy`). `apply_reply` sets it on the sent touch with the outcome. Older bounces stay empty. The old text below is the original problem.
-- What: record whether a bounce was 5.1.1 (bad address) or 5.7.1 (policy block) on the touch. Today a 5.7.1 bounce writes a policy-block suppression row for the domain, but the touch has no bounce-type column (checked in the touches columns on 2026-12-13).
-- Why parked: not built. Owner decision pending. It needs a migration and the owner's yes.
-- Decides: owner.
+- Done: migration 0025 adds `touches.bounce_kind` (`address` or `policy`), checked in the database 2026-12-17. `apply_reply` sets it on the sent touch with the outcome. Older bounces stay empty.
+- What: record whether a bounce was 5.1.1 (bad address) or 5.7.1 (policy block) on the touch. A 5.7.1 bounce also writes a policy-block suppression row for the domain.
+- Nothing left to do.
 
 ### 6. NeverBounce: not renewing
-- Decided 2026-12-14: the owner will not renew NeverBounce (not helpful). 471 paid credits were left on 2026-12-13.
+- Decided 2026-12-14: the owner will not renew NeverBounce (not helpful). The credit count is in [STATE.md](STATE.md) (393 on 2026-12-14).
 - Consequence to handle before the credits run out: `select` still runs NeverBounce first, and the enforce rule needs "NeverBounce not invalid or disposable". With no credits the NeverBounce check fails. Built 2026-12-14: setting `nb_enabled` (default true). Set it to false to make ZeroBounce the only check (valid passes; everything else holds). It switches itself: when a NeverBounce reply says 10 or fewer credits are left, or a failed check says credits, `nb_enabled` becomes false for good (owner's decision, 2026-12-14). It also makes ZeroBounce the decider, like enforce. The owner flipped it to false on 2026-12-14 (bake-off: NeverBounce caught none of the 3 bad emails ZeroBounce missed and held 39 good `unknown` ones), so ZeroBounce alone decides from then on. Set it back to true to use NeverBounce again.
 - Review: when the balance is near zero (at about 15 checks a day it lasts about a month; verify the real daily use).
 - Decides: owner.
@@ -69,17 +69,20 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 - Links: [spec recontact](superpowers/specs/2026-11-26-recontact-policy-design.md), [runbook](runbooks/cloud-runner.md).
 
 ### 10. MailReach re-test
-- What: run another MailReach placement test if Google Workspace inbox placement gets worse.
-- Trigger: a drop in placement or a rise in bounces or silence from Google Workspace recipients.
+- What: run another MailReach placement test.
+- Latest (owner pasted 2026-12-17, unverified): Gmail score 100. Outlook score 75 "Damaged". See [STATE.md](STATE.md). Warm-up settings were lowered the same day.
+- Re-test: after the holiday pause, once Outlook is above 90, or after 2 weeks of the new warm-up settings, whichever comes first.
+- Also re-test on a drop in placement or a rise in bounces or silence from Google Workspace recipients.
 - Decides: owner.
 - Links: [deliverability](strategy/deliverability.md).
 
 ## Data sources and pages
 
-### 11. The /sheet page in the web UI (DONE 2026-12-15, built on branch worktree-agent-aa92eaad1fd9173ca)
+### 11. The /sheet page in the web UI (DONE 2026-12-15, committed on main)
 - What: a page for the sheet. It would show an import dry run in the browser, sync of changed rows, the Queue status, colour write-back preview and the switches in one place.
 - Done: `/sheet` in the nav shows the switches (edit in place), import and sync Preview/Apply, Queue counts (waiting, verified, failed from `sheet_rows`; pasted count from the last queue Preview), colour Preview/Apply and recent sheet jobs. It reuses `PreviewApply`, so the Settings block and this page share one Preview. Not built: accept or ignore per changed row, queue reorder, a colour write log.
-- Why parked: the owner deferred it on 2026-11-17 until the OS was complete. If built it needs its own `verify_*.mts` script, like /scrape and /batches.
+- Live on Vercel (owner confirmed 2026-12-17). Its checks exist: `web/scripts/sheet_unit.mts` and `verify_sheet.mts`.
+- History: the owner deferred it on 2026-11-17 until the OS was complete.
 - Design: [spec plan 5](superpowers/specs/2026-11-17-plan5-sheet-import-and-manual-queue-design.md).
 
 ### 12. Overture and OSM source pilots
@@ -91,17 +94,17 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 - Decides: owner.
 
 ### 13. Open Notion leftovers
-- The tracker callout "Which database is live" still says to write new prospects to Batch03. Reword it, or keep it until Batch 03 has about 100 unique sends.
-- The "Signal-led requirements" and "Relevance-led requirements" lists still use those words. Reword if wanted.
-- Step 5 still tells the reader to log sends by hand in Batch03. Decide whether the OS replaces the manual log.
-- The workspace page "Operating Rules" was not checked.
+- Done 2026-12-17 (owner chose "OS is the send log"): the tracker callout now says the OS is live and Batch03, Batch02 and Batch 01 are history; Step 5 says the OS logs sends and there is no manual log; the two "requirements" lists were renamed "Research notes when ... (private, not email text)". No Batch database row was touched.
+- Still stale on the tracker page: the Quality Gate "After a confirmed send" checklist (hand logging, Campaign Batch Batch03, hand-set follow-up dates); "signal-led" and "relevance-led" words under "Evidence and database fields" and one "run relevance-led more often" bullet; the header "How Batch 03 works"; Batch 03 step 1 still says "US or Canadian" and "day spa" (the OS is US only, no day spas).
+- "Operating Rules" (old LinkedIn-agency page, last edited 2026-08-26) was read and left alone: it has none of the OS facts. It says British English; emails use US English.
 - Notion rules: never delete, move or edit rows of the Batch databases. No keys or emails in pages.
-- All of this is unverified as of 2026-12-13: I did not open Notion. The list comes from [the 2026-12-01 handoff](history/handoff-website-and-notion-2026-12-01.md).
-- Decides: owner.
+- Decides: owner (say if the leftovers above should be fixed).
 
 ### 14. kodoai.xyz website check
-- What: list every claim on the website and mark it true, reword or remove. Only the owner edits the site. The list of flagged items is in [the 2026-12-01 handoff](history/handoff-website-and-notion-2026-12-01.md), Task A.
-- Today: unverified. I did not open the website.
+- Checked 2026-12-17 (report only; WebFetch summaries of the home page and /med-spa, no browser; only the owner edits the site). Nothing risky found: no named clients, results, pricing or guarantees.
+- Reword: "intake, scheduling, follow-up and billing" (billing is not a confirmed capability); "leaks value at every handoff" (absolute; use "can leak"); /med-spa wording that reads as finished med spa work, and the example flow and six workflows should say illustrative, not a client deployment.
+- Cannot verify (owner to confirm): the four-step process (Audit, Quantify, Build, Run) and its deliverables; the services list (document and data, internal tools, sales and research, monitoring); "Working worldwide" (outreach is US only); whether "paid diagnostic" and "shadow mode" from the 2026-12-01 handoff are still meant.
+- Gaps: the FAQ questions have no answers; no legal or privacy link in the footer; no founder section.
 - Decides: owner.
 
 ### 15. ChatGPT workflow: retired
@@ -110,7 +113,7 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 
 ### 16. Vercel online access
 - Done: https://os.kodoai.xyz and https://gtm-os-web-woad.vercel.app both answered HTTP 200 on 2026-12-13 (login page).
-- Open (from the old note, unverified today): the owner logs in once at os.kodoai.xyz to confirm the email link lands on the live site.
+- Owner confirmed 2026-12-17: the email login link works on os.kodoai.xyz. Nothing open.
 
 ### 17. Small follow-ups from the 2026-12-01 handoff
 - Dropped by the owner on 2026-12-15 (Queue result column, "Dr Jane" greeting, send-time draft re-check, Alaska and Hawaii ramp edge). Not planned.
@@ -121,5 +124,5 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 
 ### 19. Evidence quality and Scrapling pilot
 - What: a 2026-11-17 plan to improve evidence with Scrapling page rendering. See [the plan](history/plans/2026-11-17-evidence-quality-scrapling-pilot.md).
-- Today: no pilot code on main. Work sits only on branch `codex/evidence-pilot-20261117`. Whether the pilot ever ran: unverified.
+- Today: no pilot code on main. Work sits only on branch `codex/evidence-pilot-20261117`. The owner confirmed 2026-12-17 that the pilot ran.
 - Decides: owner.

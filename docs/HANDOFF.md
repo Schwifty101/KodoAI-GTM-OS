@@ -1,4 +1,4 @@
-Last checked: 2026-12-13
+Last checked: 2026-12-17
 
 # HANDOFF: reference for the KodoAI GTM OS
 
@@ -64,18 +64,18 @@ All Python runs as `uv run python -m gtm.cli <pass>` from the repo root. Lead id
 - Verify scripts need the real database: `verify.mts`, `verify_scrape.mts`, `verify_batches.mts`, `verify_metrics.mts`, `verify_runnow.mts`, `verify_autopilot.mts`, `rls_intruder.mts`. Run them with autopilot paused.
 
 ### Migrations (`supabase/migrations/`)
-- 0001 to 0024 exist and are applied (STATE.md). Each new one needs the owner's yes. Apply with psql through the Tokyo pooler (host `aws-0-ap-northeast-1.pooler.supabase.com`, port 5432, user `postgres.<project ref>`, password from `SUPABASE_DB_PASSWORD`, `psql -v ON_ERROR_STOP=1 -f FILE`). The direct database host did not resolve (note from 2026-11, not re-checked).
+- 0001 to 0025 exist. What is applied: STATE.md. Each new one needs the owner's yes. Apply with psql through the Tokyo pooler (host `aws-0-ap-northeast-1.pooler.supabase.com`, port 5432, user `postgres.<project ref>`, password from `SUPABASE_DB_PASSWORD`, `psql -v ON_ERROR_STOP=1 -f FILE`). The direct database host did not resolve (note from 2026-11, not re-checked).
 - 0001 to 0012: base tables, columns, RLS, views, jobs and settings, `claim_job`, coverage, batch numbers.
-- 0013 and 0014: draft and send columns, mailbox allowance.
+- 0013 and 0014: draft and send columns (`ramp_from`, `replies_checked_at`), mailbox allowance (`allowance_today`, `allowance_date`).
 - 0015: `sheet_rows`, `leads.owner_linkedin`. 0016: unique open job index. 0017: metrics events. 0018: `contact_history`. 0019: `touches.opener`. 0020: dropped `batches.draft_instruction`.
-- 0021: opener tag `outcome`. 0022: Hunter and NeverBounce results on the lead. 0023: ZeroBounce result on the lead. 0024: `leads.mail_host`.
+- 0021: opener tag `outcome`. 0022: Hunter and NeverBounce results on the lead. 0023: ZeroBounce result on the lead. 0024: `leads.mail_host`. 0025: `touches.bounce_kind` (address or policy).
 
 ## 4. Data model and statuses
 - Tables (all with row level security for the operator only): `batches`, `leads`, `touches`, `mailboxes`, `suppression`, `cost_log`, `jobs`, `settings`, `coverage`, `sheet_rows`, `contact_history`. Views: `batch_metrics`, `batch_no_spend`, `cost_daily`, `spend_summary`.
 - Lead statuses (`gtm/status.py`): scraped, cleaned, rejected, enriched, no_buyer, signalled, selected, drafted, sent, replied, booked, bounced, suppressed, unsubscribed.
 - Columns that matter, read from the live tables on 2026-12-13:
   - `leads`: place_id, name, website, domain, owner_name, owner_title, owner_email, owner_linkedin, email_verified, hunter_status, hunter_score, nb_result, zb_status, zb_sub_status, mail_host, signal, vector, signal_led, approved, status, reject_reason, select_reason, mailbox_id, batch_id, batch_no, tz, round, history_id, booked_at. There is no `updated_at`.
-  - `touches`: lead_id, touch_no, status, opener, subject, body, objective, problems, scheduled_for, send_at, sent_at, outcome, outcome_at, gmail_draft_id, gmail_thread_id, approved_at. There is no `created_at`. Unique on lead and touch number.
+  - `touches`: lead_id, touch_no, status, opener, subject, body, objective, problems, scheduled_for, send_at, sent_at, outcome, bounce_kind, outcome_at, gmail_draft_id, gmail_thread_id, approved_at. There is no `created_at`. Unique on lead and touch number.
   - `suppression`: email, domain, reason (seen reasons: notion-contacted, sheet-dropped, sheet-sent, do-not-contact, bounce, notion-bounce; also `not-interested`, `opt-out reply` and `policy-block` are written by the code). One row blocks the whole company.
   - `jobs`: kind, status, payload, result, error, attempts. Results are in `result`; there is no `output` column.
   - `mailboxes`: address, daily_cap, enabled_on, paused, paused_reason, ramp_from, allowance_today, allowance_date, replies_checked_at.

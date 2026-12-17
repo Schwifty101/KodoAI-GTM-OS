@@ -1,8 +1,8 @@
-Last checked: 2026-12-13 (only the HANDOFF pointer was fixed; the facts below are dated 2026-11-12 and not re-checked)
+Last checked: 2026-12-17 (VM spec, Python, worker state and walk schedule re-read; older dated facts below were not re-checked)
 
 # Runbook: cloud runner (Plan 2)
 
-Facts verified 2026-11-12 unless marked unverified. The worker runs on a GCP VM; the UI stays local.
+Facts verified 2026-11-12 unless marked otherwise (VM spec and Python re-read 2026-12-17: e2-micro, 30 GB, Debian 12, Python 3.14.10, 969 MB RAM, VM running, gtm-worker active). The worker runs on a GCP VM; the UI stays local.
 
 ## What exists
 
@@ -19,6 +19,8 @@ Facts verified 2026-11-12 unless marked unverified. The worker runs on a GCP VM;
 | Layout | `/opt/gtm` root-owned; user `gtm` owns only `.venv .cache .python .secrets` |
 | Python | 3.14.10 on the VM (pinned by `UV_PYTHON=3.14` in `deploy/deploy.sh`), same minor as the Mac |
 | gcloud (Mac) | 593.0.0 via Homebrew, logged in as the owner account |
+
+VM deploy note (2026-12-17): the VM runs committed HEAD aafbd0c (deployed 2026-12-17 05:53 UTC; the holiday pause code is on it). It does not have the uncommitted `ramp_start`, `cap_microsoft_day` and consumer Outlook skip changes until they are committed and `bash deploy/deploy.sh gtm-worker us-west1-b` is run with the queue idle.
 
 Migration 0009 (`jobs.heartbeat_at`) is applied. A running job beats; a job with no heartbeat for 5 minutes is requeued. This replaces the 60-minute stale rule, so more than one worker is now safe.
 
@@ -89,23 +91,21 @@ Then delete the `gtm-worker` service account if unused. Queued jobs stay in the 
 
 ## Sheet passes (Plan 5; built, not run live)
 
-- Gates, in order: the owner applies migration 0015 (not applied by code); the owner sets `sheet_id`; the first real write to the sheet (`sheet-queue --confirm`, `sheet-paint --confirm`) happens only after the owner has seen the dry-run preview and said yes. `import-sheet` and `verify-sheet` also stay dry-run/refused until `--confirm`; `verify-sheet` spends 0.5 Hunter credit per email.
+- Gates, in order: the owner sets `sheet_id`; the first real write to the sheet (`sheet-queue --confirm`, `sheet-paint --confirm`) happens only after the owner has seen the dry-run preview and said yes. `import-sheet` and `verify-sheet` also stay dry-run/refused until `--confirm`; `verify-sheet` spends 0.5 Hunter credit per email.
 - Consent on the Mac: run any sheet command once (for example `uv run python -m gtm.cli import-sheet`, a dry run), sign in in the browser; the token lands in `.secrets/token_sheets.json`.
 - Token to the VM: `gcloud secrets create sheets-token --data-file=.secrets/token_sheets.json --project gen-lang-client-0603350481` (new versions with `gcloud secrets versions add sheets-token --data-file=...`), `deploy/fetch_secrets.py` fetches the optional `sheets-token` secret and writes `token_sheets.json`, so creating the secret is enough; `deploy/secrets.txt` (the plain secrets list) needs no entry for it. A headless worker never opens a browser.
 - Morning queue: with setting `sheet_queue_on` true the worker enqueues one `sheet-queue --confirm` job per UTC day once the hour passes `sheet_queue_hour_utc`. Only the schedule is gated by `sheet_queue_on`: a manual `enqueue sheet-queue --confirm` ignores it. `sheet-paint` is gated by `sheet_writeback_on` (it exits before building the Sheets service when off). Leave both off until the gates above are cleared.
 
-## Recontact (Plan 9; built, all OFF, migration 0018 NOT applied)
+## Recontact (Plan 9; built, deployed, OFF)
 
-With `recontact_on`, `select` may lift `notion-contacted` and `sheet-sent` suppression keys whose ledger row is clear (no reply or auto-reply, 60 days, round under 3) and the `recontact` job creates round + 1 leads. Rule: `CLAUDE.md`, Rules. Each gate below needs the owner's yes; no code or agent clears one.
+Rules and commands: `CLAUDE.md`, "Recontact". Migrations through 0025 are applied (STATE.md). Gates that still need the owner's yes, in order:
 
-1. Apply migration 0018 (`psql -v ON_ERROR_STOP=1 -f supabase/migrations/0018_contact_history.sql` through the Tokyo pooler, see `docs/HANDOFF.md` section 3, Migrations). It adds `contact_history`, `leads.round` and `leads.history_id`.
-2. `backfill-contacts FILE --sheet` as a dry run; read the counts per outcome and first-eligible week; then `--confirm` (writes only `contact_history`, never `suppression`).
-3. `PYTHONPATH=. uv run python scripts/recontact_parity.py` (read-only, counts only): parity must hold.
-4. VM deploy with `recontact_on` OFF and the queue idle. A deploy cancels a running job, so check the queue first; with the flag off the deployed worker behaves as before.
-5. Set `recontact_on` and `recontact_hunter_allowance_credits` (default 0 means it cannot spend). Before the first send, decide the footer (opt-out line, postal address) and the email strategy.
-6. `recontact --limit N` Preview, then Apply on a small N (0.5 Hunter credit per email). Then Review, Draft and Send, each a separate action. Autopilot has no recontact stage and never approves or sends.
+1. `backfill-contacts FILE --sheet` as a dry run, read the counts, then `--confirm`.
+2. `PYTHONPATH=. uv run python scripts/recontact_parity.py` (read-only): parity must hold.
+3. Owner sets `recontact_on` and `recontact_hunter_allowance_credits` (default 0 = cannot spend).
+4. `recontact --limit N` Preview, then Apply on a small N. Then Review, Draft and Send, each a separate action.
 
-The Gmail cross-check of the ledger (plan Task 7) was skipped by the owner. Tests and verify scripts never run `recontact --confirm` or `backfill-contacts --confirm` against the real database.
+Tests and verify scripts never run `recontact --confirm` or `backfill-contacts --confirm` on the real database.
 
 ## Open items
 
@@ -113,15 +113,17 @@ The Gmail cross-check of the ledger (plan Task 7) was skipped by the owner. Test
 - Verified 2026-11-13: one live `walk` tile (Manhattan, 80 places) ran to `done` on the VM.
 - Measured 2026-11-15: enrich of 3 real leads and signals of 1 on the VM: peak worker 118 MB cgroup / 124 MB RSS, at least 560 MB free, swap 91 MB or less, no OOM (3-5 s sampling). Still unmeasured: a full batch of 100 on enrich/signals.
 - Verified 2026-11-15: Gmail send from the VM (token from Secret Manager, draft job, scheduler send, reply and bounce read).
-- Not verified: the walk on the daily schedule unattended. `walk_schedule_enabled` stays OFF by owner decision (2026-11-13) until the owner says to turn it on; the owner adds Apify credit when the free credit runs out or the OS is ready for campaigns.
+- The daily walk schedule is ON (`walk_schedule_enabled` true, read 2026-12-17; the owner turned it on 2026-12-01). Scheduled walk jobs have run on the VM unattended; the latest, 2026-12-17 03:03 UTC, ended `paused_budget` (daily cap). Apify credit comes from the free monthly allowances; see `docs/STATE.md`.
 - The daily Apify cap ($2 default) needs a temporary raise for spikes only; restore it afterwards (delete the stored row).
 - If the VM's Python ever changes: empty `/opt/gtm/.venv` as `gtm` over ssh first, then redeploy (uv cannot remove it; `/opt/gtm` is root-owned).
-- Plan 3b pages `/scrape` and `/batches` built 2026-11-14, never opened in a browser: run the checklists below.
+- Plan 3b pages `/scrape` and `/batches` checked in a browser on os.kodoai.xyz on 2026-12-17 (read-only; see the notes under each checklist).
 
 ## Manual browser checks for Plan 3b
 
+Checked 2026-12-17 (read-only, signed in): `/scrape` items 1 to 5 pass (215 of 1,285 tiles, bar 16.73 percent, Manhattan done 80 places 71 new leads, the tiles box rejects 0 and 21 and disables the button; items 6 to 9 write or spend, not run). `/batches` batch rows match the database (batches 3 to 8, drafted, sent and skipped counts); Retry later buttons with 0 leads are disabled; the enabled-button confirm text and the old Houston checks were not run. Notes: the Run button stays disabled while a `paused_budget` walk job exists (two are open, 2026-12-15 and 2026-12-17), by design but the text says "queued or running"; batch 4 shows "101 of 100 numbered" in its header and "100 of 100" in the body (101 leads carry batch 4).
+
 Scrape page (`/scrape`):
-1. Loads and shows "schedule off".
+1. Loads and shows the schedule state (the schedule is on since 2026-12-01).
 2. Totals equal `select status, count(*) from coverage group by status`.
 3. Progress bar width = done / total.
 4. Manhattan expands to 1 done saturated tile with 80 places and 71 new leads.

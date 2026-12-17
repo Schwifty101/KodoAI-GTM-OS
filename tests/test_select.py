@@ -37,6 +37,11 @@ def test_no_vector_means_no_observed_handoff_and_is_not_selected():
     assert decide(lead(vector=None, signal_led=False, signal={"current_signal": None, "relevant_handoff": None})) == (False, "no_handoff")
 
 
+@pytest.mark.parametrize("email", ["a@outlook.com", "a@Hotmail.com", "a@live.com", "a@msn.com"])
+def test_consumer_microsoft_email_is_not_selected(email):
+    assert decide(lead(owner_email=email)) == (False, "consumer_microsoft")
+
+
 @pytest.mark.parametrize("kw", [{"owner_email": None}, {"email_verified": False}, {"email_verified": None}])
 def test_missing_or_unverified_email_is_not_selected(kw):
     assert decide(lead(**kw)) == (False, "no_email")

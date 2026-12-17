@@ -230,10 +230,11 @@ def cmd_followups(a: argparse.Namespace) -> None:
 
 
 def cmd_send(a: argparse.Namespace) -> None:
+    from gtm.settings_store import setting
     db, s = get_db(), get_settings()
     if not a.confirm:
         for mb in db.table("mailboxes").select("*").execute().data:
-            room = allowance(mb, sending_days(db, mb["id"], date.today()), s.ramp_start, s.ramp_step, min(s.daily_cap, mb["daily_cap"]))
+            room = allowance(mb, sending_days(db, mb["id"], date.today()), setting("ramp_start", db) or s.ramp_start, s.ramp_step, min(s.daily_cap, mb["daily_cap"]))
             print(f"{mb['address']}: paused={mb['paused']} allowance today={room}")
         sys.exit("Dry run only. Sending is a separate, explicit action: add --confirm to schedule approved drafts in spaced 2-5 minute slots and send what is due.")
     print(send_tick(db, gmail_service, complete_reply_json, settings=s, force=True, anytime=a.anytime))  # same code as the worker's scheduler: replies first, then schedule spaced slots and send what is due

@@ -56,6 +56,7 @@ def test_cmd_send_dry_run_writes_nothing(monkeypatch, capsys):
     monkeypatch.setattr(cli, "get_db", lambda: Db())
     monkeypatch.setattr(cli, "get_settings", lambda: argparse.Namespace(ramp_start=20, ramp_step=3, daily_cap=40))
     monkeypatch.setattr(cli, "sending_days", lambda db, mid, d: 0)
+    monkeypatch.setattr("gtm.settings_store.setting", lambda key, db=None: 0)  # stored ramp_start 0 = use Settings
     monkeypatch.setattr(cli, "send_tick", lambda *a, **k: pytest.fail("sent"))
     with pytest.raises(SystemExit):
         cli.cmd_send(argparse.Namespace(confirm=False, anytime=False))

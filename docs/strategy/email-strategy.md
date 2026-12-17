@@ -23,13 +23,10 @@ Live counts are in [../STATE.md](../STATE.md). The game plan is in [../PLAN.md](
 - No named client, no "we've worked with", no result, no number.
 - The owner has no med spa customer yet.
 
-## What was measured so far (all counts read 2026-12-13)
+## What was measured so far
 - Earlier batches in Notion (Batches 1 to 3, before the OS): 218 first emails, 12 bounces, 4 negative replies, 2 out of office, 0 positive. Source: [sending_history.md](../spikes/sending_history.md). That file is a record from before the OS.
-- Through the OS: 136 first emails sent from 2026-12-01 to 2026-12-12. 6 bounced (4.4 percent). 0 replies recorded.
-- By opener: story 3 bounces of 83, builder 3 of 44, outcome 0 of 9.
-- Sent so far: 28 Touch 2 emails. 0 Touch 3 emails.
-- The last 30 first emails: 0 bounced.
-- 0 replies from 136 is what the research expects. See the reading rule in [../PLAN.md](../PLAN.md) and [../research/snyder/README.md](../research/snyder/README.md).
+- Through the OS (sent, bounced, replies, by opener): live counts are in [../STATE.md](../STATE.md).
+- Few or no replies this early is what the research expects. See the reading rule in [../PLAN.md](../PLAN.md) and [../research/snyder/README.md](../research/snyder/README.md).
 - Why the earlier batches got 0 positive replies is not known. It was never answered.
 
 ## Bounce rate v2 (built 2026-12-10)
@@ -43,6 +40,8 @@ Live counts are in [../STATE.md](../STATE.md). The game plan is in [../PLAN.md](
 - A Touch 1 parked more than 14 days (two weeks, owner 2026-12-14; was 2 days) (`PARKED_DAYS` in `gtm/send.py`) is checked again before it sends. ZeroBounce first, then NeverBounce under the same mode rule. A fail holds it as `email_stale` or `zb_<status>`. An API error or a spent cap leaves it scheduled.
 - A 5.7.1 bounce (recipient server refuses us by policy) writes a `policy-block` suppression row for the lead's domain, unless it is a free-mail domain.
 - The auto-pause judges the last 30 first emails (Touch 1 only) inside 7 days or since `ramp_from`. It pauses at 3 or more bounces and a rate over 3 percent, with at least 30 first emails. Any complaint pauses.
+- Select skips owner emails at outlook.com, hotmail.com, live.com and msn.com (`consumer_microsoft`, built 2026-12-17, not yet deployed to the VM). Consumer Outlook junked our test mail.
+- Setting `cap_microsoft_day` (default 8, 0 = none) limits Touch 1 emails per day to Microsoft-hosted leads (`schedule_approved`, `gtm/send.py`; built 2026-12-17, not yet deployed).
 - `leads.mail_host` is saved at send time. Metrics has a "By receiving mail host" table.
 - Sends in one time zone go lower-risk mail hosts first.
 - Spec: [bounce rate v2](../superpowers/specs/2026-12-10-bounce-rate-v2-design.md). The older [bounce reduction spec](../superpowers/specs/2026-12-09-bounce-reduction-design.md) is partly superseded. What survives is in [../superpowers/INDEX.md](../superpowers/INDEX.md).

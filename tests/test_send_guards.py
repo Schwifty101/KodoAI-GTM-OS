@@ -108,6 +108,7 @@ def test_schedule_order_puts_google_before_gateway_and_follow_ups_first(fake, mo
     hosts = {"gw.com": "gateway", "g.com": "google", "o.com": "other", "none.com": "none"}
     monkeypatch.setattr(send, "risk", lambda d: {"gateway": 2, "google": 0, "other": 1, "none": 2}[hosts[d]])
     monkeypatch.setattr(send, "today_allowance", lambda *a: 10)
+    monkeypatch.setattr(send, "setting", lambda key, db=None: 0)  # fake DB has no settings table: Microsoft cap off
     monkeypatch.setattr(send, "pick_slot", lambda last, tz, rng: last.replace(minute=last.minute + 3) if last.minute < 50 else None)
     approved = [touch(i, e, "2026-12-09", status="approved", approved_at=f"2026-12-09T0{i}") for i, e in enumerate(["x@gw.com", "x@o.com", "x@g.com", "x@none.com"], 1)]
     approved.append(touch(5, "x@gw.com", "2026-12-09", touch_no=2, status="approved", leads={"status": "sent", "tz": "America/Chicago", "owner_email": "x@gw.com", "domain": "gw.com"}))

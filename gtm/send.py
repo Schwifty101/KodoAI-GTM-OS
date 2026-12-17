@@ -63,7 +63,8 @@ def allowance(mailbox: dict, days_sent: int, ramp_start: int, ramp_step: int, ca
 
 
 def today_allowance(db, mailbox: dict, day: date, settings: Settings) -> int:
-    return allowance(mailbox, sending_days(db, mailbox["id"], day), settings.ramp_start, settings.ramp_step, min(settings.daily_cap, mailbox["daily_cap"]))
+    # owner's stored ramp_start (> 0) wins over Settings. It only bites after ramp_from is reset: a holiday pause does not restart the ramp, only `mailbox unpause` does
+    return allowance(mailbox, sending_days(db, mailbox["id"], day), setting("ramp_start", db) or settings.ramp_start, settings.ramp_step, min(settings.daily_cap, mailbox["daily_cap"]))
 
 
 def window_end(now: datetime, tz: str | None) -> datetime:
@@ -129,12 +130,17 @@ def schedule_approved(db, mailbox: dict, now: datetime, settings: Settings, rng:
     suppressed, contacted = _blocklists(db)
     last = max([now] + [datetime.fromisoformat(t["send_at"]) for t in _touches(db, mb, "scheduled") if t["send_at"]])
     n = 0
+    ms_cap = setting("cap_microsoft_day", db) or 0  # first emails to Microsoft-hosted leads per day (0 = no limit)
+    is_ms = lambda t: t["touch_no"] == 1 and mail_host((t["leads"].get("owner_email") or "").rsplit("@", 1)[-1]) == "microsoft"
+    ms_today = sum(is_ms(t) for st in ("scheduled", "sending") for t in _touches(db, mb, st)) + sum(is_ms(t) for t in _touches(db, mb, "sent", now.date().isoformat())) if ms_cap > 0 else 0
     for t in sorted(_touches(db, mb, "approved"), key=lambda t: _order(t, now)):  # earliest-closing window first (one cursor serves mixed zones, so risk may only reorder inside a zone), then lower-risk mail hosts first
         if room <= 0:
             break
         lead = t["leads"]
         if lead["status"] != (Status.DRAFTED.value if t["touch_no"] == 1 else Status.SENT.value) or blocked_reason(lead, suppressed, contacted if t["touch_no"] == 1 else set()):
             continue
+        if ms_cap > 0 and is_ms(t) and ms_today >= ms_cap:
+            continue  # Microsoft first-email cap reached: stays approved
         tz = lead.get("tz")
         slotted = not anytime  # anytime is rehearsal only: sends now; everything else, terminal `send --confirm` included, is spaced
         if not slotted:
@@ -148,6 +154,7 @@ def schedule_approved(db, mailbox: dict, now: datetime, settings: Settings, rng:
         if db.table("touches").update({"status": "scheduled", "send_at": at.astimezone(timezone.utc).isoformat()}).eq("id", t["id"]).eq("status", "approved").execute().data:
             room -= 1
             n += 1
+            ms_today += ms_cap > 0 and is_ms(t)
             if slotted:
                 last = at
     return n

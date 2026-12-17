@@ -66,7 +66,7 @@ export function providerBars(s: Spend, p: Prices): { rows: { name: string; value
 const SHORT: Record<string, string> = {
   closed: "Permanently closed", no_website: "No website", not_us: "Not in the US", not_a_clinic: "Not a clinic", day_spa: "Day spa",
   category: "Not a med spa", chain: "Part of a chain", low_yield_category: "Weak category", duplicate_domain: "Same website as another",
-  operator: "You skipped it", not_signalled: "Not through signals yet", no_email: "No verified email", no_handoff: "No usable angle",
+  operator: "You skipped it", not_signalled: "Not through signals yet", no_email: "No verified email", no_handoff: "No usable angle", consumer_microsoft: "Consumer Outlook or Hotmail",
   suppressed: "On the do-not-contact list", already_contacted: "Already contacted", "sheet: already contacted or suppressed": "Sheet: already contacted",
   "rejected, no reason": "No reason saved", "no_buyer: owner named": "Owner named, no email", "no_buyer: no owner found": "No owner found",
 };

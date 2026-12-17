@@ -30,7 +30,7 @@ Live numbers are in [STATE.md](STATE.md). Parked options are in [PARKED.md](PARK
 
 ## e. Decision rules and reading rules
 These come from the Snyder research. They are agent readings of his articles, and the research file says to check any exact claim on the page before building on it.
-- He quotes cold reply rates of about 0.1 to 0.5 percent. At that rate, 0 replies from 136 first emails is expected. See [the research summary](research/snyder/README.md).
+- He quotes cold reply rates of about 0.1 to 0.5 percent. At that rate, 0 replies from the first 136 first emails (2026-12-14) was expected; see STATE.md for the current count. See [the research summary](research/snyder/README.md).
 - His unit is conversations, not sends. About 5 real conversations per sprint, then decide.
 - The "about 100 sends per opener" idea is a checkpoint to read replies. It is not a way to pick a winner.
 - If conversations stay at zero, his order is: the audience first, then the message. Personalisation tuning is not the fix.

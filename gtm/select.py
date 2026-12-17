@@ -23,6 +23,9 @@ REASON_SYSTEM = (
 NB_REJECT = {"invalid", "disposable"}  # decided for good; catchall is decided by nb_passes (it depends on the mail host); unknown is tried again
 
 
+CONSUMER_MICROSOFT = {"outlook.com", "hotmail.com", "live.com", "msn.com"}  # consumer Outlook/Hotmail junked our mail 3 of 3 times (2026-12-12 tests); Microsoft 365 business domains are unaffected
+
+
 def blocked_reason(lead: dict, suppressed: set[str], contacted: set[str]) -> str | None:
     """One entry (an email or a domain) blocks the whole company: MedSpa allows one Touch 1 per company."""
     email = (lead.get("owner_email") or "").lower()
@@ -37,6 +40,8 @@ def select_decision(lead: dict, suppressed: set[str], contacted: set[str]) -> tu
     email = (lead.get("owner_email") or "").lower()
     if not email or lead.get("email_verified") is not True:
         return False, "no_email"
+    if email.rsplit("@", 1)[-1] in CONSUMER_MICROSOFT:
+        return False, "consumer_microsoft"
     blocked = blocked_reason(lead, suppressed, contacted)
     if blocked:
         return False, blocked

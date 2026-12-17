@@ -25,7 +25,7 @@ Each status was checked against code and git on 2026-12-13.
 | 2026-11-29 | [2026-11-29-touch1-rewrite-design](specs/2026-11-29-touch1-rewrite-design.md) | Fixed Touch 1 text with two openers, no model call. | built and live; opener part superseded | `gtm/draft.py` (5b7b7f5), migration 0019. Header still says draft. Later: the `builder` opener was retired (2026-12-08) and `outcome` replaced it (`ARMS = ("story", "outcome")` in `gtm/draft.py`, migration 0021). No separate spec for that change. |
 | 2026-12-01 | [2026-12-01-cold-email-label-and-morning-send-design](specs/2026-12-01-cold-email-label-and-morning-send-design.md) | Gmail label "Cold Email" and spaced morning send slots. | built and live | `_apply_label` in `gtm/send.py`, `gtm/label_sent.py` (ce3afe9). |
 | 2026-12-09 | [2026-12-09-bounce-reduction-design](specs/2026-12-09-bounce-reduction-design.md) | Cut bounces: re-check parked emails, mail host order, NeverBounce, new pause rule. | built and live; partly superseded by v2 | See the bounce section below. Its header still says nothing is built. |
-| 2026-12-10 | [2026-12-10-bounce-rate-v2-design](specs/2026-12-10-bounce-rate-v2-design.md) | Second verifier (ZeroBounce), shadow mode, 2-day re-check, first-email pause. | built; shadow mode is the default | `gtm/zerobounce.py` (3766df1), setting `zb_gate_mode`, migration 0023, `PARKED_DAYS = 2` in `gtm/send.py`. |
+| 2026-12-10 | [2026-12-10-bounce-rate-v2-design](specs/2026-12-10-bounce-rate-v2-design.md) | Second verifier (ZeroBounce), shadow mode, 14-day re-check, first-email pause. | built; shadow mode is the default | `gtm/zerobounce.py` (3766df1), setting `zb_gate_mode`, migration 0023, `PARKED_DAYS = 14` in `gtm/send.py`. |
 
 ## Plans (18, moved to docs/history/plans)
 
@@ -63,7 +63,7 @@ Still true from 12-09:
 - Parked re-check exists, and a pass resets `scheduled_for`.
 
 Replaced by v2:
-- Parked window: 7 days became `PARKED_DAYS = 2` in `gtm/send.py`.
+- Parked window: 7 days became 2, then `PARKED_DAYS = 14` (2026-12-14) in `gtm/send.py`.
 - Re-check checkers: Hunter plus NeverBounce became ZeroBounce first (`recheck_email`), then NeverBounce. Hunter is no longer in the re-check.
 - ZeroBounce added: `gtm/zerobounce.py`, migration 0023, `cap_zerobounce_day`.
 - Setting `zb_gate_mode`: `shadow` (default) keeps the `nb_passes` rule. `enforce` needs `zb_decision` (ZeroBounce valid and NeverBounce not invalid or disposable). A ZeroBounce hard negative holds in both modes.

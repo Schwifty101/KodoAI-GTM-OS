@@ -29,6 +29,8 @@ DEFAULTS: dict[str, bool | int | float | str | dict | list] = {
     "clean_category_strict": True,  # reject name-only med spa matches without the Medical spa category
     "send_anytime": False,  # REHEARSAL ONLY: ignores the Mon-Fri 7-11 window. Leave off for real sending.
     "send_pause_from": "", "send_pause_to": "",  # holiday pause, inclusive ISO dates (Chicago day); replies are still read, nothing is scheduled or sent
+    "ramp_start": 0,  # first-day sending allowance after a ramp restart; 0 = use the built-in default (Settings.ramp_start, env RAMP_START, 20)
+    "cap_microsoft_day": 8,  # first emails to Microsoft-hosted leads per day (Outlook is the strictest filter); 0 = no limit
     "sending_on": False,  # Plan 4: Start sending turns it on, Pause or an auto-pause turns it off
     # Plan 5: sheet import and manual queue
     "sheet_id": "", "sheet_queue_size": 5, "sheet_queue_on": False, "sheet_queue_hour_utc": 13,
@@ -53,6 +55,8 @@ def _ok(key: str, v: Any) -> bool:
         return isinstance(v, (int, float)) and v >= 0
     if key.startswith("price_"):
         return isinstance(v, (int, float)) and v >= 0
+    if key in ("ramp_start", "cap_microsoft_day"):
+        return isinstance(v, int) and v >= 0
     if key in ("recontact_days", "recontact_max_rounds"):
         return isinstance(v, int) and v >= 1  # a stored 0 or negative must never lift every cooldown
     if isinstance(d, float):

@@ -67,6 +67,7 @@ export const REJECT_REASONS: Record<string, string> = {
   operator: "You skipped it on the Review page.",
   not_signalled: "It has not been through the signals step yet.",
   no_email: "There is no verified owner email.",
+  consumer_microsoft: "The owner's email is a consumer Outlook or Hotmail address, which sends our mail to Junk.",
   no_handoff: "The research found no usable angle to write about.",
   suppressed: "Its email or website is on the do-not-contact list.",
   already_contacted: "Someone at this company or website was already contacted.",

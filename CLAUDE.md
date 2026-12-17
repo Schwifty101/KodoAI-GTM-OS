@@ -1,4 +1,4 @@
-Last checked: 2026-12-13
+Last checked: 2026-12-17
 
 # CLAUDE.md
 
@@ -115,7 +115,9 @@ KodoAI GTM OS for med spa outreach. Current state and numbers: `docs/STATE.md`. 
 - Every sent thread gets the Gmail label "Cold Email" (best effort, needs `gmail.modify`).
 - `send_anytime` setting and `send --confirm --anytime` skip the window: REHEARSAL ONLY, keep off.
 - Sends within one time zone go lower-risk mail hosts first (`gtm/mailhost.py`).
-- Ramp: 20 on the first real sending day, +3 per sending day, cap 40 per mailbox. Restart from 20 after an auto-pause (`mailbox unpause` sets `ramp_from`). The tick stamps today's allowance on the mailbox (`allowance_today`, `allowance_date`) and the Send page shows that stamp. There is no second formula.
+- Ramp: first day allowance is setting `ramp_start` (0 = built-in 20), +3 per sending day, cap 40 per mailbox. `mailbox unpause` sets `ramp_from` and restarts the ramp; only then does a new `ramp_start` bite. The tick stamps today's allowance on the mailbox (`allowance_today`, `allowance_date`) and the Send page shows that stamp. There is no second formula.
+- Holiday pause: settings `send_pause_from` and `send_pause_to` (inclusive ISO dates, Chicago day). Replies are still read; nothing is scheduled or sent. It does not restart the ramp.
+- Microsoft cap: `cap_microsoft_day` (default 8, 0 = no limit) limits Touch 1 emails per day to leads on Microsoft mail hosts (scheduled, sending and sent today count; extras stay approved). Touch 2 and 3 are never limited.
 - Auto-pause judges first emails only (Touch 1): the last 30 sent (`FIRST_EMAIL_WINDOW` in `gtm/send.py`) inside the 7-day window (or since `ramp_from`), at least `pause_min_sends` (30) of them, at least `pause_min_bounces` (3) bounced AND over `pause_bounce_rate` (3%). Follow-ups never count. Any complaint pauses. The Send page shows the first-email rate beside the all-email rate.
 - Replies are read at most every 10 minutes per mailbox. A Gmail token or auth failure pauses that mailbox with a reason.
 - Gmail runs on the Mac (interactive OAuth) and on the VM (token from Secret Manager; a headless worker never opens a browser).
@@ -135,6 +137,7 @@ KodoAI GTM OS for med spa outreach. Current state and numbers: `docs/STATE.md`. 
 - A Touch 1 parked more than 14 days (two weeks, owner 2026-12-14) (`PARKED_DAYS` in `gtm/send.py`) is checked again with ZeroBounce (then NeverBounce under the same mode rule while `nb_enabled` is true) before it sends. A pass resets the date. A fail holds it (`email_stale` or `zb_<status>`). An API error or spent cap leaves it scheduled.
 
 ## Rules
+- `select` rejects owner emails at outlook.com, hotmail.com, live.com and msn.com (`consumer_microsoft`; lead stays signalled). Our test mail hit Junk 3 of 3. Microsoft 365 business domains are fine.
 - Supabase Postgres is the only database. `gtm/config.py` is the only reader of the environment.
 - Statuses: scraped, cleaned/rejected, enriched/no_buyer, signalled, selected, drafted, sent, replied, booked; side states bounced, suppressed, unsubscribed.
 - US only. No day spas. Lead identity is Google place ID, unique globally.
@@ -159,6 +162,7 @@ KodoAI GTM OS for med spa outreach. Current state and numbers: `docs/STATE.md`. 
 
 ## Settings that matter (all in `gtm/settings_store.py`; stored values are in `docs/STATE.md`)
 - `sending_on`, `autopilot_on`, `walk_schedule_enabled`, `sheet_queue_on`, `sheet_writeback_on`, `recontact_on`, `send_anytime`, `zb_gate_mode`, `nb_enabled`, `scrape_provider`.
+- Sending: `send_pause_from`, `send_pause_to`, `ramp_start`, `cap_microsoft_day` (set in the database; the Sending group is hidden on the Settings page).
 - Daily caps: `cap_apify_usd_day`, `cap_serper_queries_day`, `cap_serper_maps_credits_day`, `cap_gemini_usd_day`, `cap_hunter_credits_day`, `cap_prospeo_credits_day`, `cap_harvest_usd_day`, `cap_neverbounce_day`, `cap_zerobounce_day`.
 - `allow_paid_gemini` (off by default) is the only Gemini spend guard.
 - Autopilot: `autopilot_limit_usd`, `autopilot_started_at`, `batch_base`.
