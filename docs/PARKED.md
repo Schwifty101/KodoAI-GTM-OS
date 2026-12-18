@@ -102,11 +102,11 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 - Decides: owner.
 
 ### 14. kodoai.xyz website check
-- Checked 2026-12-17 (report only; WebFetch summaries of the home page and /med-spa, no browser; only the owner edits the site). Nothing risky found: no named clients, results, pricing or guarantees.
-- Reword: "intake, scheduling, follow-up and billing" (billing is not a confirmed capability); "leaks value at every handoff" (absolute; use "can leak"); /med-spa wording that reads as finished med spa work, and the example flow and six workflows should say illustrative, not a client deployment.
-- Cannot verify (owner to confirm): the four-step process (Audit, Quantify, Build, Run) and its deliverables; the services list (document and data, internal tools, sales and research, monitoring); "Working worldwide" (outreach is US only); whether "paid diagnostic" and "shadow mode" from the 2026-12-01 handoff are still meant.
-- Gaps: the FAQ questions have no answers; no legal or privacy link in the footer; no founder section.
-- Decides: owner.
+- Checked 2026-12-17 and re-checked 2026-12-18 against the site source (repo `Brand & Marketing/KodoAI_portfolio-main`, `src/lib/content.ts` and `src/lib/solutions/medSpa.ts`) and the live HTML. Live matches the source (commit 48cf713). No named clients, results, pricing or guarantees.
+- The first pass came from page summaries and was partly wrong. Corrected: "billing" in the hero is backed by the AR&CO case study on the site (intake, payment, billing), so it stays; the "leaks value at every handoff" line is not on the site; /med-spa already says its examples describe possible custom work, not an existing product or client results (labels "WORKFLOWS WE CAN EXPLORE", "AN EXAMPLE WORKFLOW", "ONE POSSIBLE FLOW"); the FAQ has answers in the source. No wording edit was needed, so none was made.
+- Owner to confirm (cannot verify from docs): the four-step process and its deliverables; the services list; "Working worldwide" in the footer (our outreach is US only); whether "paid diagnostic" and "shadow mode" from the 2026-12-01 handoff are still meant.
+- Not checked: a legal or privacy link in the footer, and a founder section (none seen).
+- Decides: owner (only the owner edits the site).
 
 ### 15. ChatGPT workflow: retired
 - The owner stopped using ChatGPT on 2026-12-14. Re-uploading the `MedSpa/` files is no longer needed. Nothing to do.
