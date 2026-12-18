@@ -104,8 +104,8 @@ Each item: what it is, why parked, when to look again, who decides, where the de
 ### 14. kodoai.xyz website check
 - Checked 2026-12-17 and re-checked 2026-12-18 against the site source (repo `Brand & Marketing/KodoAI_portfolio-main`, `src/lib/content.ts` and `src/lib/solutions/medSpa.ts`) and the live HTML. Live matches the source (commit 48cf713). No named clients, results, pricing or guarantees.
 - The first pass came from page summaries and was partly wrong. Corrected: "billing" in the hero is backed by the AR&CO case study on the site (intake, payment, billing), so it stays; the "leaks value at every handoff" line is not on the site; /med-spa already says its examples describe possible custom work, not an existing product or client results (labels "WORKFLOWS WE CAN EXPLORE", "AN EXAMPLE WORKFLOW", "ONE POSSIBLE FLOW"); the FAQ has answers in the source. No wording edit was needed, so none was made.
-- Owner to confirm (cannot verify from docs): the four-step process and its deliverables; the services list; "Working worldwide" in the footer (our outreach is US only); whether "paid diagnostic" and "shadow mode" from the 2026-12-01 handoff are still meant.
-- Not checked: a legal or privacy link in the footer, and a founder section (none seen).
+- Owner confirmed 2026-12-18: the four-step process and the services list are accurate; "Working worldwide" stays; there is no founder section (nothing to fix). "Paid diagnostic" and "shadow mode" (from the 2026-12-01 handoff) are not on the site any more (searched source and live HTML).
+- Not checked: a legal or privacy link in the footer.
 - Decides: owner (only the owner edits the site).
 
 ### 15. ChatGPT workflow: retired
