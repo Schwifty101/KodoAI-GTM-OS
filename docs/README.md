@@ -22,6 +22,7 @@ Start here. Read in this order:
 - [spikes/README.md](spikes/README.md): index of the 18 measurement files, with status.
 - [superpowers/INDEX.md](superpowers/INDEX.md): every spec and plan with status.
 - [research/snyder/README.md](research/snyder/README.md): Rob Snyder reading notes (three category files).
+- [law-firms/outreach-log.md](law-firms/outreach-log.md): by-hand law-firm LinkedIn messages sent. Separate from med spa; nothing reads it.
 
 ## Folders
 - `strategy/`: copy and deliverability.
